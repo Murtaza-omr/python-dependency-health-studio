@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>استوديو صحة تبعيات بايثون | Python Dependency Health Studio</title>
+<meta name="description" content="افحص requirements.txt فعلياً ضد PyPI الحي: إصدارات قديمة، ثغرات معروفة، تراخيص، وملف ترقية جاهز. Real dependency health checks against live PyPI.">
+<style>
+:root{
+  --bg:#070b16; --bg2:#0b1224; --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.13); --txt:#eef2ff; --mut:#9fb0d0; --acc:#38bdf8; --acc2:#a78bfa;
+  --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; --orange:#fb923c; --red:#ef4444;
+  --r:18px; --shadow:0 18px 50px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Segoe UI",Tahoma,system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+.bgfx{position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(900px 500px at 85% -10%,rgba(56,189,248,.22),transparent 60%),
+  radial-gradient(800px 520px at 5% 110%,rgba(167,139,250,.20),transparent 60%),
+  radial-gradient(600px 400px at 50% 55%,rgba(52,211,153,.08),transparent 60%),
+  linear-gradient(160deg,var(--bg),var(--bg2))}
+.bgfx::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 80%)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 110px}
+header.top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:14px 0 6px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:58px;height:58px;flex:0 0 auto}
+.logo .snake{transform-origin:50% 50%;animation:sway 5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+h1{font-size:clamp(22px,4.4vw,34px);line-height:1.25;background:linear-gradient(90deg,#7dd3fc,#a78bfa,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:14px;margin-top:3px;max-width:640px;line-height:1.7}
+.topbtns{display:flex;gap:9px;flex-wrap:wrap}
+button{font-family:inherit;cursor:pointer}
+.btn{min-height:44px;background:var(--glass);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;display:inline-flex;gap:8px;align-items:center;transition:transform .18s,background .18s,border-color .18s}
+.btn:hover{background:var(--glass2);transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,#0284c7,#7c3aed);border-color:transparent;box-shadow:0 10px 26px rgba(56,130,246,.35)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.danger{background:rgba(244,63,94,.14);border-color:rgba(244,63,94,.4)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn .ic{width:18px;height:18px;flex:0 0 auto;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
+.btn:hover .ic{transform:scale(1.18) rotate(-6deg)}
+.btn:active .ic{transform:scale(.9)}
+.card h2 .ic{transition:transform .3s cubic-bezier(.2,.9,.3,1.4)}
+.card:hover h2 .ic{transform:rotate(-8deg) scale(1.12)}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);padding:20px;margin-top:18px;animation:rise .55s cubic-bezier(.2,.9,.25,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card h2{font-size:19px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.card h2 .ic{width:24px;height:24px}
+.hint{color:var(--mut);font-size:13.5px;line-height:1.75}
+.dash{position:relative;overflow:hidden}
+.dash::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--acc),var(--acc2),var(--ok))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-top:16px}
+.kpi{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:14px;padding:14px 12px;text-align:center;transition:transform .2s,border-color .2s}
+.kpi:hover{transform:translateY(-3px);border-color:rgba(125,211,252,.5)}
+.kpi .n{font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mut);font-size:12.5px;margin-top:5px;line-height:1.5}
+.kpi.bad .n{color:var(--bad)} .kpi.warn .n{color:var(--warn)} .kpi.ok .n{color:var(--ok)} .kpi.acc .n{color:var(--acc)} .kpi.org .n{color:var(--orange)}
+.scoreRow{display:flex;flex-wrap:wrap;gap:20px;align-items:center;margin-top:18px}
+.gauge{position:relative;width:168px;height:168px;flex:0 0 auto;margin-inline:auto}
+.gauge svg{transform:rotate(-90deg)}
+.gauge .track{fill:none;stroke:rgba(255,255,255,.1);stroke-width:13}
+.gauge .val{fill:none;stroke:url(#ggrad);stroke-width:13;stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.2,.9,.25,1)}
+.gauge .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge .big{font-size:44px;font-weight:800;line-height:1}
+.gauge .lab{color:var(--mut);font-size:12px;margin-top:4px;text-align:center;padding:0 18px;line-height:1.5}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;flex:1;min-width:min(260px,100%)}
+.chartBox{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:14px}
+.chartBox h3{font-size:14px;margin-bottom:10px;color:#cfe0ff}
+.donutWrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.donut{width:118px;height:118px;flex:0 0 auto}
+.donut circle{fill:none;stroke-width:17;transition:stroke-dasharray .9s cubic-bezier(.2,.9,.25,1),stroke-dashoffset .9s}
+.legend{font-size:12.5px;line-height:2;color:var(--mut)}
+.legend b{color:var(--txt)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.barRow{display:grid;grid-template-columns:110px 1fr 34px;gap:9px;align-items:center;font-size:12.5px}
+.barRow .nm{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barTrack{height:12px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden}
+.barFill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .9s cubic-bezier(.2,.9,.25,1)}
+.barRow .v{text-align:end;font-variant-numeric:tabular-nums;font-weight:700}
+.empty{border:1.5px dashed rgba(255,255,255,.2);border-radius:14px;padding:26px 16px;text-align:center;color:var(--mut);line-height:1.9;margin-top:16px}
+.empty .big-ic{width:52px;height:52px;margin:0 auto 8px;opacity:.85;animation:float 3.4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+textarea{width:100%;min-height:170px;background:rgba(3,7,18,.65);border:1px solid var(--line);border-radius:14px;color:#dbeafe;padding:14px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:13.5px;line-height:1.75;direction:ltr;text-align:left;resize:vertical;outline:none;transition:border-color .2s}
+textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(56,189,248,.2)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.row .sp{flex:1}
+select,input[type=number]{min-height:44px;max-width:100%;background:rgba(3,7,18,.65);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13.5px;outline:none}
+select:focus{border-color:var(--acc)}
+label.chk{min-height:44px;display:inline-flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mut);cursor:pointer}
+label.chk input{width:22px;height:22px;accent-color:#38bdf8}
+.progress{height:14px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;margin-top:14px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0284c7,#7c3aed,#059669);border-radius:99px;transition:width .35s}
+.progTxt{font-size:13px;color:var(--mut);margin-top:8px;min-height:20px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mut);border-radius:999px;padding:10px 16px;min-height:44px;font-size:13px;font-weight:600;transition:all .18s}
+.chip:hover{color:var(--txt)}
+.chip.on{background:linear-gradient(135deg,rgba(2,132,199,.55),rgba(124,58,237,.55));color:#fff;border-color:transparent}
+.pkg{border:1px solid var(--line);border-radius:14px;margin-top:12px;background:rgba(255,255,255,.035);overflow:hidden;animation:rise .45s both}
+.pkgHead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px;cursor:pointer;user-select:none}
+.pkgHead:hover{background:rgba(255,255,255,.04)}
+.pkgName{font-weight:800;font-size:16px;direction:ltr;overflow-wrap:anywhere;min-width:0}
+.pkgName small{color:var(--mut);font-weight:500}
+.badge{font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 11px;letter-spacing:.2px;white-space:nowrap}
+.b-vuln{background:rgba(244,63,94,.18);color:#fda4af;border:1px solid rgba(244,63,94,.5)}
+.b-major{background:rgba(251,146,60,.16);color:#fdba74;border:1px solid rgba(251,146,60,.5)}
+.b-minor{background:rgba(251,191,36,.14);color:#fcd34d;border:1px solid rgba(251,191,36,.45)}
+.b-patch{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.45)}
+.b-ok{background:rgba(52,211,153,.14);color:#6ee7b7;border:1px solid rgba(52,211,153,.45)}
+.b-unpinned{background:rgba(167,139,250,.16);color:#c4b5fd;border:1px solid rgba(167,139,250,.5)}
+.b-err{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.5)}
+.verFlow{direction:ltr;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--mut);display:inline-flex;gap:7px;align-items:center}
+.verFlow .to{color:var(--txt);font-weight:700}
+.verFlow .arr{display:inline-block;animation:nudge 1.6s ease-in-out infinite;color:var(--acc)}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+[dir=rtl] .verFlow .arr{animation-name:nudgeR}
+@keyframes nudgeR{0%,100%{transform:scaleX(-1) translateX(0)}50%{transform:scaleX(-1) translateX(4px)}}
+.pkgBody{display:none;padding:0 16px 16px;border-top:1px dashed rgba(255,255,255,.12)}
+.pkg.open .pkgBody{display:block;animation:rise .35s both}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.kv div{background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px}
+.kv .k{font-size:11.5px;color:var(--mut);margin-bottom:3px}
+.kv .v{font-size:13.5px;font-weight:700;word-break:break-word}
+.vuln{margin-top:12px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.07);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.8}
+.vuln a{color:#fda4af}
+.vuln .vid{font-weight:800;direction:ltr;display:inline-block}
+.log{background:rgba(3,7,18,.6);border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-height:210px;overflow:auto;font-size:13px;line-height:2}
+.log .t{color:var(--mut);font-variant-numeric:tabular-nums;margin-inline-end:8px;direction:ltr;display:inline-block}
+.log .e-bad{color:#fda4af}.log .e-ok{color:#6ee7b7}.log .e-warn{color:#fcd34d}
+.histRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-top:10px;background:rgba(255,255,255,.03);font-size:13.5px}
+.histRow .sc{font-weight:800;font-size:17px}
+code.inline{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.3);border-radius:6px;padding:1px 7px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;direction:ltr;display:inline-block}
+pre.cmd{background:rgba(3,7,18,.7);border:1px solid var(--line);border-radius:12px;padding:13px 15px;direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.8;overflow:auto;margin-top:10px;color:#bae6fd}
+.steps{counter-reset:st;margin-top:12px;display:grid;gap:10px}
+.steps li{list-style:none;display:flex;gap:12px;align-items:flex-start;line-height:1.85;font-size:14px;color:#dbe4f5}
+.steps li::before{counter-increment:st;content:counter(st);flex:0 0 auto;width:27px;height:27px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;margin-top:2px}
+footer{margin-top:26px;text-align:center;color:var(--mut);font-size:13.5px;line-height:2}
+footer b{color:var(--txt)}
+.spin{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* Sabouna */
+#sabBtn{position:fixed;bottom:20px;inset-inline-end:20px;width:66px;height:66px;border-radius:50%;border:none;background:radial-gradient(circle at 32% 28%,#fca5a5,#ef4444 55%,#b91c1c);box-shadow:0 14px 34px rgba(239,68,68,.45),inset 0 -8px 16px rgba(0,0,0,.25);z-index:60;transition:transform .2s}
+#sabBtn:hover{transform:scale(1.07)}
+#sabBtn:active{transform:scale(.95)}
+#sabBtn .eye{position:absolute;top:22px;width:13px;height:16px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{left:15px}#sabBtn .eye.r{right:15px}
+#sabBtn .pupil{position:absolute;width:6.5px;height:6.5px;background:#111827;border-radius:50%;left:3.2px;top:4.5px;transition:transform .08s linear}
+#sabBtn .ping{position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(239,68,68,.55);animation:ping 2.4s ease-out infinite;pointer-events:none}
+@keyframes ping{0%{transform:scale(.92);opacity:.9}70%,100%{transform:scale(1.22);opacity:0}}
+#sabPanel{visibility:visible;transition:transform .32s cubic-bezier(.2,.9,.3,1.2),opacity .25s,visibility .32s;position:fixed;bottom:98px;inset-inline-end:20px;width:min(392px,calc(100vw - 32px));max-height:min(620px,calc(100dvh - 130px));z-index:61;background:rgba(10,16,34,.94);border:1px solid rgba(255,255,255,.16);border-radius:20px;box-shadow:0 26px 70px rgba(0,0,0,.6);backdrop-filter:blur(16px);display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right}
+[dir=rtl] #sabPanel{transform-origin:bottom left}
+#sabPanel.hide{transform:scale(.6) translateY(30px);opacity:0;pointer-events:none;visibility:hidden}
+.sabHead{display:flex;align-items:center;gap:11px;padding:14px 16px;background:linear-gradient(135deg,rgba(239,68,68,.25),rgba(124,58,237,.18));border-bottom:1px solid var(--line)}
+.sabHead .ball{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fca5a5,#ef4444 55%,#b91c1c);position:relative;flex:0 0 auto}
+.sabHead .ball i{position:absolute;top:12px;width:7px;height:9px;background:#fff;border-radius:50%}
+.sabHead .ball i::after{content:"";position:absolute;width:3.6px;height:3.6px;background:#111827;border-radius:50%;left:1.7px;top:2.6px}
+.sabHead .ball i:first-child{left:8px}.sabHead .ball i:last-child{right:8px}
+.sabHead b{font-size:15.5px}
+.sabHead small{display:block;color:var(--mut);font-size:11.5px;margin-top:1px}
+.sabHead .x{margin-inline-start:auto;background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--txt);width:44px;height:44px;border-radius:50%;font-size:15px}
+#sabMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:180px}
+.msg{max-width:88%;padding:10px 13px;border-radius:15px;font-size:13.5px;line-height:1.85;white-space:pre-wrap;word-break:break-word;animation:rise .3s both}
+.msg.bot{background:rgba(255,255,255,.07);border:1px solid var(--line);align-self:flex-start;border-start-start-radius:4px}
+.msg.me{background:linear-gradient(135deg,#0284c7,#7c3aed);align-self:flex-end;border-end-end-radius:4px}
+.msg .dots i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#cbd5e1;margin-inline-end:4px;animation:blink 1s infinite}
+.msg .dots i:nth-child(2){animation-delay:.18s}.msg .dots i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.sabQuick{display:flex;flex-wrap:wrap;gap:7px;padding:0 14px 10px}
+.sabQuick button{border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.1);color:#fecaca;border-radius:999px;padding:10px 14px;min-height:44px;font-size:12px;font-weight:600;transition:all .15s}
+.sabQuick button:hover{background:rgba(239,68,68,.25)}
+.sabForm{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.sabForm input{min-height:44px;flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;color:var(--txt);padding:11px 15px;font-family:inherit;font-size:13.5px;outline:none;min-width:0}
+.sabForm input:focus{border-color:var(--bad)}
+.sabForm button{min-height:44px;background:linear-gradient(135deg,#ef4444,#b91c1c);border:none;color:#fff;border-radius:999px;padding:0 19px;font-weight:800;font-size:13.5px}
+@media (max-width:640px){
+  .card{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .wrap{padding:12px 11px 104px}
+  .card{padding:16px 14px}
+  .barRow{grid-template-columns:86px 1fr 30px}
+  #sabBtn{width:60px;height:60px;bottom:16px;inset-inline-end:16px}
+  #sabPanel{bottom:88px;inset-inline-end:12px}
+  .kpi .n{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><g class="snake">
+      <rect x="6" y="10" width="30" height="30" rx="9" fill="#3776ab"/>
+      <rect x="28" y="24" width="30" height="30" rx="9" fill="#ffd343"/>
+      <circle cx="18" cy="19" r="3.4" fill="#fff"/><circle cx="46" cy="45" r="3.4" fill="#1f2937"/>
+      <path d="M21 40v8a6 6 0 0 0 6 6h6" fill="none" stroke="#7dd3fc" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 24v-8a6 6 0 0 0-6-6h-6" fill="none" stroke="#fbbf24" stroke-width="3.4" stroke-linecap="round"/>
+    </g></svg>
+    <div>
+      <h1 data-i="title">استوديو صحة تبعيات بايثون</h1>
+      <p class="sub" style="color:#7dd3fc;font-weight:700;margin-top:2px">المبرمج مرتضى · Programmer Mortada</p>
+      <p class="sub" data-i="subtitle">افحص ملف requirements.txt فعلياً ضد PyPI الحي: إصدارات قديمة، ثغرات معروفة، تراخيص، وملف ترقية جاهز — مثل Dependabot وSafety، بالعربي.</p>
+    </div>
+  </div>
+  <div class="topbtns">
+    <button class="btn" id="langBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>English</button>
+    <a class="btn" id="repoBtn" href="https://github.com/Murtaza-omr/python-dependency-health-studio" target="_blank" rel="noopener" style="text-decoration:none"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i="repo">المستودع</span></a>
+  </div>
+</header>
+
+<!-- Dashboard -->
+<section class="card dash" id="dashCard">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span data-i="dash">لوحة التحكم</span></h2>
+  <p class="hint" data-i="dashHint">كل المؤشرات محسوبة من فحص حي حقيقي لبيانات PyPI — لا أرقام زينة. الصق ملفك بالأسفل واضغط «افحص الآن».</p>
+  <div id="dashEmpty" class="empty">
+    <svg class="big-ic" viewBox="0 0 64 64" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"><circle cx="28" cy="28" r="17"/><path d="M41 41 56 56"/><path d="M21 28h14M28 21v14" stroke="#34d399"/></svg>
+    <div data-i="dashEmpty">لا يوجد فحص بعد. جرّب المثال الجاهز أو الصق requirements.txt الخاص بك، وستظهر هنا درجة الصحة والمؤشرات والرسوم الحية.</div>
+    <button class="btn primary" id="sampleBtn2" type="button" style="margin-top:14px"><span data-i="sample">مثال حقيقي قديم</span></button>
+  </div>
+  <div id="dashBody" style="display:none">
+    <div class="kpis">
+      <div class="kpi acc"><div class="n" id="kTotal">0</div><div class="l" data-i="kTotal">حزمة مفحوصة</div></div>
+      <div class="kpi bad"><div class="n" id="kVuln">0</div><div class="l" data-i="kVuln">فيها ثغرات معروفة</div></div>
+      <div class="kpi org"><div class="n" id="kMajor">0</div><div class="l" data-i="kMajor">متأخرة إصداراً رئيسياً</div></div>
+      <div class="kpi warn"><div class="n" id="kOutdated">0</div><div class="l" data-i="kOutdated">قديمة (أي مستوى)</div></div>
+      <div class="kpi ok"><div class="n" id="kOk">0</div><div class="l" data-i="kOk">محدّثة</div></div>
+      <div class="kpi warn"><div class="n" id="kUnpinned">0</div><div class="l" data-i="kUnpinned">بدون تثبيت إصدار</div></div>
+      <div class="kpi acc"><div class="n" id="kAge">0</div><div class="l" data-i="kAge">متوسط عمر الإصدار (يوم)</div></div>
+      <div class="kpi bad"><div class="n" id="kErr">0</div><div class="l" data-i="kErr">تعذّر فحصها</div></div>
+    </div>
+    <div class="scoreRow">
+      <div class="gauge">
+        <svg width="168" height="168" viewBox="0 0 168 168">
+          <defs><linearGradient id="ggrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#34d399"/>
+          </linearGradient></defs>
+          <circle class="track" cx="84" cy="84" r="72"/>
+          <circle class="val" id="gaugeVal" cx="84" cy="84" r="72" stroke-dasharray="452.4" stroke-dashoffset="452.4"/>
+        </svg>
+        <div class="center"><div class="big" id="scoreNum">–</div><div class="lab" data-i="scoreLab">درجة صحة التبعيات من 100</div></div>
+      </div>
+      <div class="charts">
+        <div class="chartBox">
+          <h3 data-i="chStatus">توزيع الحالات</h3>
+          <div class="donutWrap">
+            <svg class="donut" id="donut" viewBox="0 0 120 120"></svg>
+            <div class="legend" id="donutLegend"></div>
+          </div>
+        </div>
+        <div class="chartBox">
+          <h3><span data-i="chBehind">إصدارات متأخرة عن الأحدث</span> (<span data-i="top7">أعلى 7</span>)</h3>
+          <div class="bars" id="behindBars"></div>
+        </div>
+        <div class="chartBox">
+          <h3><span data-i="chLicense">التراخيص</span> (<span data-i="top7">أعلى 7</span>)</h3>
+          <div class="bars" id="licenseBars"></div>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="scoreExplain" style="margin-top:14px"></p>
+  </div>
+</section>
+
+<!-- Input -->
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span data-i="input">ملف التبعيات</span></h2>
+  <p class="hint" data-i="inputHint">الصق محتوى requirements.txt أو ارفع الملف. يدعم التثبيت == والنطاقات &gt;= و~= والإضافات [extras] وعلامات البيئة ;. الأسطر غير المدعومة (روابط Git و-r) تُبلَّغ بصراحة ولا تُفحص زيفاً.</p>
+  <div style="margin-top:14px"><textarea id="reqInput" aria-label="requirements.txt" spellcheck="false" placeholder="requests==2.19.1&#10;django>=4.2,&lt;5.0&#10;flask[async]==2.0.1&#10;numpy"></textarea></div>
+  <div class="row">
+    <button class="btn primary" id="scanBtn" type="button">
+      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <span data-i="scan">افحص الآن ضد PyPI</span>
+    </button>
+    <button class="btn danger" id="cancelBtn" type="button" style="display:none"><span data-i="cancel">إيقاف</span></button>
+    <button class="btn" id="sampleBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/></svg><span data-i="sample">مثال حقيقي قديم</span></button>
+    <label class="btn" style="cursor:pointer"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i="upload">ارفع ملفاً</span><input type="file" id="fileInput" accept=".txt,.in,text/plain" hidden></label>
+    <button class="btn" id="clearBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span data-i="clear">مسح</span></button>
+    <span class="sp"></span>
+    <label class="chk"><input type="checkbox" id="preChk"> <span data-i="pre">تضمين الإصدارات التجريبية كأحدث</span></label>
+  </div>
+  <div class="progress" id="progWrap"><i id="progBar"></i></div>
+  <div class="progTxt" id="progTxt" aria-live="polite"></div>
+</section>
+
+<!-- Results -->
+<section class="card" id="resultsCard" style="display:none">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="#34d399"/><circle cx="4.5" cy="12" r="1.4" fill="#fbbf24"/><circle cx="4.5" cy="18" r="1.4" fill="#fb7185"/></svg><span data-i="results">نتائج الفحص</span></h2>
+  <p class="hint" data-i="resultsHint">اضغط أي حزمة لتفاصيلها: الثغرات المعروفة بإصدارك المثبّت (من بيانات PyPI/OSV)، الترخيص، عمر الإصدار، والإصلاح المقترح.</p>
+  <div class="filters" id="filters"></div>
+  <div id="pkgList"></div>
+  <div class="row" style="margin-top:20px">
+    <label for="strategySel" style="font-size:13.5px;color:var(--mut)" data-i="strategy">استراتيجية الترقية:</label>
+    <select id="strategySel">
+      <option value="safe" data-i="stratSafe">آمنة: أحدث إصدار ضمن نفس الرئيسي</option>
+      <option value="latest" data-i="stratLatest">الأحدث دائماً</option>
+      <option value="vuln" data-i="stratVuln">إصلاح الثغرات فقط</option>
+    </select>
+    <button class="btn primary" id="dlReqBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg><span data-i="dlReq">requirements مُرقّى</span></button>
+    <button class="btn" id="dlJsonBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>JSON</button>
+    <button class="btn" id="dlCsvBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>CSV</button>
+    <button class="btn" id="copyReqBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 12h6M9 16h4"/></svg><span data-i="copy">نسخ المُرقّى</span></button>
+  </div>
+  <pre class="cmd" id="upgradePreview" style="display:none"></pre>
+</section>
+
+<!-- Python CLI -->
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#ffd343" stroke-width="2" stroke-linecap="round"><path d="m5 7 5 5-5 5M12 19h7"/></svg><span data-i="cli">سكربت بايثون الحقيقي</span></h2>
+  <p class="hint" data-i="cliHint">نفس الفحص من سطر الأوامر، بمكتبة بايثون القياسية فقط (بدون أي تثبيت). يخرج برمز 1 إذا وجد ثغرات — مناسب لخطوط CI.</p>
+  <pre class="cmd">python3 dependency_health.py requirements.txt
+python3 dependency_health.py requirements.txt --json report.json
+python3 dependency_health.py --sample</pre>
+  <div class="row">
+    <a class="btn" href="https://github.com/Murtaza-omr/python-dependency-health-studio/blob/main/dependency_health.py" target="_blank" rel="noopener" style="text-decoration:none"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#ffd343" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12 19h7"/></svg>dependency_health.py</a>
+    <button class="btn" id="dlPyBtn" type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg><span data-i="dlPy">نزّل السكربت</span></button>
+  </div>
+</section>
+
+<!-- How to use -->
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span data-i="how">طريقة الاستخدام</span></h2>
+  <ol class="steps" id="stepsList"></ol>
+  <p class="hint" style="margin-top:14px" data-i="privacy">الخصوصية بصراحة: أسماء الحزم وإصداراتها تُرسل إلى pypi.org فقط لجلب بياناتها العامة، وبيانات فحصك لا تغادر جهازك. أسئلة صابونة العامة فقط تذهب لخادم صابونة. سجل الفحوصات محفوظ على جهازك ويمكن حذفه.</p>
+</section>
+
+<!-- History + log -->
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/></svg><span data-i="history">سجل الفحوصات على جهازك</span></h2>
+  <div id="historyBox"><p class="hint" data-i="histEmpty">لا فحوصات محفوظة بعد — كل فحص تكتمل نتائجه يُحفظ هنا مع درجته لتتبّع التحسّن.</p></div>
+  <h2 style="margin-top:22px"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span data-i="log">سجل الأحداث</span></h2>
+  <div class="log" id="eventLog" style="margin-top:12px"></div>
+</section>
+
+<footer>
+  <div><b>المبرمج مرتضى</b> · Programmer Mortada</div>
+  <div data-i="footNote">مشروع حقيقي من برنامج المشاريع اليومية — بيانات حية من PyPI، ومساعد صابونة AI 🔴 بالزاوية.</div>
+</footer>
+</div>
+
+<!-- Sabouna assistant -->
+<button id="sabBtn" type="button" aria-label="Sabouna AI" aria-expanded="false" aria-controls="sabPanel">
+  <span class="ping"></span>
+  <span class="eye l"><span class="pupil"></span></span>
+  <span class="eye r"><span class="pupil"></span></span>
+</button>
+<div id="sabPanel" class="hide" role="dialog" aria-label="Sabouna AI">
+  <div class="sabHead">
+    <div class="ball"><i></i><i></i></div>
+    <div><b data-i="sabName">صابونة AI</b><small data-i="sabSub">مساعد المشروع — اسألني عن فحصك</small></div>
+    <button class="x" id="sabClose" type="button" aria-label="close">✕</button>
+  </div>
+  <div id="sabMsgs" aria-live="polite"></div>
+  <div class="sabQuick" id="sabQuick"></div>
+  <form class="sabForm" id="sabForm">
+    <input id="sabInput" type="text" aria-label="Sabouna AI" autocomplete="off" data-i-ph="sabPh" placeholder="اسأل صابونة…">
+    <button type="submit" data-i="send">إرسال</button>
+  </form>
+</div>
+<script id="core">
+"use strict";
+/* ===== Pure core logic (no DOM) — also loadable in Node for tests ===== */
+function normalizeName(n){return String(n||"").toLowerCase().replace(/[-_.]+/g,"-");}
+function parseVersion(v){
+  if(v==null) return null;
+  var s=String(v).trim().toLowerCase().replace(/^v(?=\d)/,"");
+  var local=null, plus=s.indexOf("+");
+  if(plus>=0){local=s.slice(plus+1);s=s.slice(0,plus);if(!local||!/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/.test(local))return null;}
+  var m=s.match(/^(?:(\d+)!)?(\d+(?:\.\d+)*)(?:[-_.]?(a|alpha|b|beta|c|rc|pre|preview)[-_.]?(\d*))?(?:(?:[-_.]?post[-_.]?(\d*))|-(\d+))?(?:[-_.]?dev[-_.]?(\d*))?$/);
+  if(!m) return null;
+  var preMap={a:0,alpha:0,b:1,beta:1,c:2,rc:2,pre:2,preview:2};
+  var post=null;
+  if(m[5]!==undefined) post=m[5]?parseInt(m[5],10):0;
+  else if(m[6]!==undefined) post=parseInt(m[6],10);
+  return {
+    epoch:m[1]?parseInt(m[1],10):0,
+    release:m[2].split(".").map(function(x){return parseInt(x,10);}),
+    pre:(m[3]!==undefined)?[preMap[m[3]], m[4]?parseInt(m[4],10):0]:null,
+    post:post,
+    dev:(m[7]!==undefined)?(m[7]?parseInt(m[7],10):0):null,
+    local:local?local.split(/[-_.]/).map(function(x){return /^\d+$/.test(x)?parseInt(x,10):x;}):null,
+    raw:String(v)
+  };
+}
+function isPrerelease(v){var p=parseVersion(v);return !!p&&(p.pre!==null||p.dev!==null);}
+function cmpVersion(a,b){
+  var pa=parseVersion(a),pb=parseVersion(b);
+  if(!pa&&!pb) return 0; if(!pa) return -1; if(!pb) return 1;
+  if(pa.epoch!==pb.epoch) return pa.epoch<pb.epoch?-1:1;
+  var len=Math.max(pa.release.length,pb.release.length);
+  for(var i=0;i<len;i++){
+    var x=pa.release[i]||0,y=pb.release[i]||0;
+    if(x!==y) return x<y?-1:1;
+  }
+  function preKey(p){
+    if(p.pre===null&&p.post===null&&p.dev!==null) return [-1,0];
+    if(p.pre===null) return [3,0];
+    return [p.pre[0],p.pre[1]];
+  }
+  var ka=preKey(pa),kb=preKey(pb);
+  if(ka[0]!==kb[0])return ka[0]<kb[0]?-1:1;
+  if(ka[1]!==kb[1])return ka[1]<kb[1]?-1:1;
+  var poA=(pa.post===null)?-1:pa.post, poB=(pb.post===null)?-1:pb.post;
+  if(poA!==poB)return poA<poB?-1:1;
+  var dvA=(pa.dev===null)?Infinity:pa.dev, dvB=(pb.dev===null)?Infinity:pb.dev;
+  if(dvA!==dvB)return dvA<dvB?-1:1;
+  if(pa.local===null&&pb.local===null)return 0;
+  if(pa.local===null)return -1;
+  if(pb.local===null)return 1;
+  var ll=Math.max(pa.local.length,pb.local.length);
+  for(var j=0;j<ll;j++){
+    if(j>=pa.local.length)return -1;
+    if(j>=pb.local.length)return 1;
+    var xa=pa.local[j],xb=pb.local[j];
+    if(xa===xb)continue;
+    if(typeof xa==="number"&&typeof xb==="number")return xa<xb?-1:1;
+    if(typeof xa==="number")return 1;
+    if(typeof xb==="number")return -1;
+    return xa<xb?-1:1;
+  }
+  return 0;
+}
+function bumpLevel(pinned,latest){
+  var a=parseVersion(pinned),b=parseVersion(latest);
+  if(!a||!b) return "unknown";
+  if(cmpVersion(pinned,latest)>=0) return "ok";
+  if(a.epoch!==b.epoch) return "major";
+  var ra=a.release,rb=b.release;
+  if((ra[0]||0)!==(rb[0]||0)) return "major";
+  if((ra[1]||0)!==(rb[1]||0)) return "minor";
+  return "patch";
+}
+/* Parse requirements.txt content. Returns {items:[{name,extras,specs,marker,raw,line}], skipped:[{raw,line,reason}]} */
+function parseRequirements(text){
+  var items=[],skipped=[],seen={};
+  var lines=String(text||"").replace(/^\uFEFF/,"").replace(/\\\r?\n/g," ").split(/\r?\n/);
+  lines.forEach(function(rawLine,idx){
+    var line=rawLine.trim(), lineNo=idx+1;
+    if(!line||line.charAt(0)==="#") return;
+    var hashIdx=line.indexOf(" #");
+    if(hashIdx>0) line=line.slice(0,hashIdx).trim();
+    if(!line) return;
+    /* pip-compile --hash tokens belong to the requirement, not a separate line */
+    line=line.replace(/\s--hash[= ]\S+/g,"").trim();
+    if(!line||line.indexOf("--hash=")===0) return;
+    if(line.charAt(0)==="-"){
+      skipped.push({raw:rawLine.trim(),line:lineNo,reason:/^-r\b|^-r\S/.test(line)?"include":(/^-e\b/.test(line)?"editable":"option")});
+      return;
+    }
+    if(/^(https?:|git\+|hg\+|svn\+|bzr\+)/i.test(line)){
+      skipped.push({raw:rawLine.trim(),line:lineNo,reason:"url"}); return;
+    }
+    var marker="";
+    var semi=line.indexOf(";");
+    if(semi>=0){marker=line.slice(semi+1).trim();line=line.slice(0,semi).trim();}
+    var m=line.match(/^([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]|[A-Za-z0-9])\s*(?:\[([^\]]*)\])?\s*(.*)$/);
+    if(!m){skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});return;}
+    var name=m[1],extras=m[2]?m[2].split(",").map(function(x){return x.trim();}).filter(Boolean):[];
+    if(extras.some(function(x){return !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x);})){
+      skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});return;
+    }
+    var specStr=(m[3]||"").trim();
+    if(specStr.charAt(0)==="("&&specStr.charAt(specStr.length-1)===")") specStr=specStr.slice(1,-1).trim();
+    if(specStr.indexOf("@")===0){skipped.push({raw:rawLine.trim(),line:lineNo,reason:"url"});return;}
+    var specs=[];
+    if(specStr){
+      var parts=specStr.split(",");
+      for(var i=0;i<parts.length;i++){
+        var p=parts[i].trim(); if(!p) continue;
+        var sm=p.match(/^(===|==|!=|<=|>=|<|>|~=)\s*([^\s,;#]+)$/);
+        if(!sm){skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});specs=null;break;}
+        var ver=sm[2], wild=/\.\*$/.test(ver);
+        if(wild&&(sm[1]!=="=="&&sm[1]!=="!=")){specs=null;skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});break;}
+        if(sm[1]==="~="&&ver.replace(/^v/,"").split(".").length<2){specs=null;skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});break;}
+        if(wild&&!/^(\d+!)?\d+(\.\d+)*$/.test(ver.slice(0,-2))){specs=null;skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});break;}
+        if(sm[1]!=="==="&&!parseVersion(wild?ver.slice(0,-2):ver)){specs=null;skipped.push({raw:rawLine.trim(),line:lineNo,reason:"unparseable"});break;}
+        specs.push({op:sm[1],version:ver});
+      }
+      if(specs===null) return;
+    }
+    var key=normalizeName(name);
+    if(seen[key]){
+      var prev=seen[key];
+      prev.specs=prev.specs.concat(specs);
+      extras.forEach(function(x){if(prev.extras.indexOf(x)<0)prev.extras.push(x);});
+      if(marker&&prev.marker&&marker!==prev.marker)prev.dupMarker=true;
+      if(marker&&!prev.marker)prev.marker=marker;
+      prev.duplicate=true;
+      var pins=prev.specs.filter(function(x){return x.op==="=="&&!/\.\*$/.test(x.version);})
+        .map(function(x){return x.version;});
+      if(!prev.dupMarker&&pins.length>1&&pins.some(function(x){return cmpVersion(x,pins[0])!==0;}))prev.conflict=true;
+      return;
+    }
+    var item={name:name,normalized:key,extras:extras,specs:specs,marker:marker,raw:rawLine.trim(),line:lineNo,duplicate:false,dupMarker:false,conflict:false};
+    seen[key]=item; items.push(item);
+  });
+  return {items:items,skipped:skipped};
+}
+function pinnedVersion(item){
+  for(var i=0;i<item.specs.length;i++){
+    if((item.specs[i].op==="=="||item.specs[i].op==="===")&&!/\.\*$/.test(item.specs[i].version))
+      return item.specs[i].version;
+  }
+  return null;
+}
+function satisfies(version,specs){
+  if(!parseVersion(version)) return false;
+  var versionNoLocal=String(version).split("+")[0];
+  for(var i=0;i<specs.length;i++){
+    var op=specs[i].op,v=specs[i].version;
+    if(op==="==="){if(String(version)!==v)return false;continue;}
+    if(/\.\*$/.test(v)){
+      var prefix=v.slice(0,-2),pv=parseVersion(prefix),vv=parseVersion(version);
+      if(!pv||!vv)return false;
+      var match=vv.epoch===pv.epoch&&pv.release.every(function(seg,j){return (vv.release[j]||0)===seg;});
+      if(op==="=="&&!match)return false;
+      if(op==="!="&&match)return false;
+      continue;
+    }
+    if(!parseVersion(v))return false;
+    var c=cmpVersion(versionNoLocal,v);
+    if(op==="=="){if(c!==0)return false;}
+    else if(op==="!="){if(c===0)return false;}
+    else if(op===">="){if(c<0)return false;}
+    else if(op==="<="){if(c>0)return false;}
+    else if(op===">"){
+      if(c<=0)return false;
+      var pv2=parseVersion(v),vv2=parseVersion(version);
+      if(vv2.post!==null&&pv2.post===null&&
+         vv2.epoch===pv2.epoch&&
+         vv2.release.join(".")===pv2.release.join("."))return false;
+    }
+    else if(op==="<"){
+      if(c>=0)return false;
+      var pv3=parseVersion(v),vv3=parseVersion(version);
+      if(isPrerelease(version)&&!isPrerelease(v)&&
+         vv3.epoch===pv3.epoch&&
+         vv3.release.join(".")===pv3.release.join("."))return false;
+    }
+    else if(op==="~="){
+      if(c<0)return false;
+      var pv4=parseVersion(v); if(!pv4||pv4.release.length<2)return false;
+      var upper=pv4.release.slice(0,-1);
+      upper[upper.length-1]+=1;
+      var upperStr=(pv4.epoch?pv4.epoch+"!":"")+upper.join(".");
+      if(cmpVersion(versionNoLocal,upperStr)>=0)return false;
+      if(isPrerelease(version)){
+        var vv4=parseVersion(version);
+        var relPad=vv4.release.slice();
+        while(relPad.length<upper.length)relPad.push(0);
+        if(vv4.epoch===pv4.epoch&&relPad.slice(0,upper.length).join(".")===upper.join(".")&&
+           vv4.release.slice(upper.length).every(function(x){return x===0;}))return false;
+      }
+    }
+  }
+  return true;
+}
+function latestFromReleases(releases,includePre){
+  var best=null;
+  Object.keys(releases||{}).forEach(function(v){
+    var files=releases[v]||[];
+    if(!files.length) return;
+    var allYanked=files.every(function(f){return f.yanked;});
+    if(allYanked) return;
+    if(!includePre&&isPrerelease(v)) return;
+    if(!parseVersion(v)) return;
+    if(best===null||cmpVersion(v,best)>0) best=v;
+  });
+  return best;
+}
+function versionsBetween(releases,fromV,toV,includePre){
+  var n=0;
+  Object.keys(releases||{}).forEach(function(v){
+    var files=releases[v]||[]; if(!files.length) return;
+    if(files.every(function(f){return f.yanked;})) return;
+    if(!includePre&&isPrerelease(v)) return;
+    if(cmpVersion(v,fromV)>0&&cmpVersion(v,toV)<=0) n++;
+  });
+  return n;
+}
+function latestWithinMajor(releases,major,includePre,epoch){
+  var best=null;
+  Object.keys(releases||{}).forEach(function(v){
+    var p=parseVersion(v); if(!p||(p.release[0]||0)!==major) return;
+    if(epoch!==undefined&&p.epoch!==epoch) return;
+    var files=releases[v]||[]; if(!files.length) return;
+    if(files.every(function(f){return f.yanked;})) return;
+    if(!includePre&&isPrerelease(v)) return;
+    if(best===null||cmpVersion(v,best)>0) best=v;
+  });
+  return best;
+}
+function releaseDate(releases,version){
+  var files=(releases&&releases[version])||[];
+  var dates=files.map(function(f){return f.upload_time_iso_8601||f.upload_time;}).filter(Boolean).sort();
+  return dates.length?dates[0]:null;
+}
+function ageDays(iso,now){
+  if(!iso) return null;
+  var t=Date.parse(iso); if(isNaN(t)) return null;
+  return Math.max(0,Math.floor(((now||Date.now())-t)/86400000));
+}
+/* Health score: transparent penalties, returns {score,parts:[{key,count,points}]} */
+function healthScore(results){
+  var parts=[],score=100;
+  function pen(key,count,each,cap){
+    if(!count) return;
+    var pts=Math.min(cap,count*each);
+    parts.push({key:key,count:count,points:pts});
+    score-=pts;
+  }
+  var c={vuln:0,major:0,minor:0,patch:0,unpinned:0,range:0,error:0,notfound:0};
+  results.forEach(function(r){
+    if(r.status==="vulnerable")c.vuln++;
+    else if(r.status==="major")c.major++;
+    else if(r.status==="minor")c.minor++;
+    else if(r.status==="patch")c.patch++;
+    else if(r.status==="unpinned")c.unpinned++;
+    else if(r.status==="range")c.range++;
+    else if(r.status==="notfound"||r.status==="badpin")c.notfound++;
+    else if(r.status==="error")c.error++;
+  });
+  pen("vuln",c.vuln,15,45);
+  pen("major",c.major,8,32);
+  pen("minor",c.minor,4,20);
+  pen("patch",c.patch,1,8);
+  pen("unpinned",c.unpinned,3,12);
+  pen("range",c.range,1,6);
+  pen("notfound",c.notfound,5,15);
+  pen("error",c.error,2,6);
+  return {score:Math.max(0,Math.min(100,Math.round(score))),parts:parts,counts:c};
+}
+function upgradeTarget(r,strategy,includePre){
+  if(!r.latest||!parseVersion(r.latest)) return null;
+  if(r.status==="ok") return r.pinned||r.latest;
+  if(strategy==="vuln"&&r.status!=="vulnerable") return r.pinned||null;
+  var specs=(r.specs||[]).filter(function(x){return x.op!=="=="&&x.op!=="===";});
+  function allowed(v){return v&&parseVersion(v)&&satisfies(v,specs);}
+  function bestAllowed(candidates){
+    var sorted=candidates.filter(allowed).sort(cmpVersion);
+    return sorted.length?sorted[sorted.length-1]:null;
+  }
+  function allVersions(){
+    return Object.keys(r.releases||{}).filter(function(v){
+      var files=r.releases[v]||[];
+      return files.length&&!files.every(function(f){return f.yanked;})&&
+        (includePre||!isPrerelease(v))&&parseVersion(v);
+    });
+  }
+  if(!r.pinned){
+    /* range/unpinned: never violate the user's own constraints */
+    if(r.rangeLatest&&allowed(r.rangeLatest)) return r.rangeLatest;
+    if(specs.length) return bestAllowed(allVersions());
+    return r.latest;
+  }
+  if(strategy==="safe"){
+    var p=parseVersion(r.pinned);
+    var within=p?latestWithinMajor(r.releases,p.release[0]||0,includePre,p.epoch):null;
+    if(within&&!allowed(within)) within=bestAllowed(allVersions().filter(function(v){
+      var pv=parseVersion(v);return pv&&(pv.release[0]||0)===(p.release[0]||0)&&pv.epoch===p.epoch;
+    }));
+    if(within&&cmpVersion(within,r.pinned)>0){
+      var stillVuln=(r.vulns||[]).some(function(vul){
+        var fixed=(vul.fixed_in||[]).filter(function(f){return parseVersion(f);});
+        if(!fixed.length) return true; /* no known fix: do not claim safe */
+        return !fixed.some(function(f){return cmpVersion(f,within)<=0;});
+      });
+      if(!stillVuln) return within;
+      return allowed(r.latest)?r.latest:bestAllowed(allVersions());
+    }
+    /* no newer release inside the major: stay, unless vulnerable */
+    if(r.status==="vulnerable") return allowed(r.latest)?r.latest:bestAllowed(allVersions());
+    return r.pinned;
+  }
+  if(strategy==="vuln"){
+    /* smallest known fix that covers every vulnerability, else latest */
+    var fixes=[];
+    (r.vulns||[]).forEach(function(vul){
+      (vul.fixed_in||[]).forEach(function(f){if(parseVersion(f)&&cmpVersion(f,r.pinned)>0)fixes.push(f);});
+    });
+    var covering=fixes.filter(function(f){
+      return (r.vulns||[]).every(function(vul){
+        var fixed=(vul.fixed_in||[]).filter(function(x){return parseVersion(x);});
+        return fixed.length&&fixed.some(function(x){return cmpVersion(x,f)<=0;});
+      });
+    }).sort(cmpVersion);
+    if(covering.length&&allowed(covering[0])) return covering[0];
+    return allowed(r.latest)?r.latest:bestAllowed(allVersions());
+  }
+  return allowed(r.latest)?r.latest:bestAllowed(allVersions());
+}
+var PDHS_CORE={normalizeName:normalizeName,parseVersion:parseVersion,isPrerelease:isPrerelease,cmpVersion:cmpVersion,
+  bumpLevel:bumpLevel,parseRequirements:parseRequirements,pinnedVersion:pinnedVersion,satisfies:satisfies,
+  latestFromReleases:latestFromReleases,versionsBetween:versionsBetween,latestWithinMajor:latestWithinMajor,
+  releaseDate:releaseDate,ageDays:ageDays,healthScore:healthScore,upgradeTarget:upgradeTarget};
+if(typeof module!=="undefined"&&module.exports){module.exports=PDHS_CORE;}
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var C=PDHS_CORE;
+var lang="ar";try{lang=(localStorage.getItem("pdhs-lang")==="en")?"en":"ar";}catch(e){}
+var state={results:[],skipped:[],filter:"all",scanning:false,cancelled:false,lastScore:null,scannedAt:null,partial:null,scanId:0,openPkgs:{},aborters:[]};
+var SAMPLE=[
+"# مثال حقيقي: إصدارات قديمة مشهورة — افحصها وشاهد الثغرات الفعلية",
+"# Real example: famous old pins — scan to see actual known vulnerabilities",
+"requests==2.19.1",
+"django==3.2.0",
+"flask==2.0.1",
+"pyyaml==5.3.1",
+"pillow==8.0.0",
+"urllib3==1.25.8",
+"jinja2==2.11.2",
+"cryptography==3.3.2",
+"numpy>=1.24",
+"pandas"
+].join("\n");
+var T={
+ar:{title:"استوديو صحة تبعيات بايثون",subtitle:"افحص ملف requirements.txt فعلياً ضد PyPI الحي: إصدارات قديمة، ثغرات معروفة، تراخيص، وملف ترقية جاهز — مثل Dependabot وSafety، بالعربي.",repo:"المستودع",dash:"لوحة التحكم",dashHint:"كل المؤشرات محسوبة من فحص حي حقيقي لبيانات PyPI — لا أرقام زينة. الصق ملفك بالأسفل واضغط «افحص الآن».",dashEmpty:"لا يوجد فحص بعد. جرّب المثال الجاهز أو الصق requirements.txt الخاص بك، وستظهر هنا درجة الصحة والمؤشرات والرسوم الحية.",kTotal:"حزمة مفحوصة",kVuln:"فيها ثغرات معروفة",kMajor:"متأخرة إصداراً رئيسياً",kOutdated:"قديمة (أي مستوى)",kOk:"محدّثة",kUnpinned:"بدون تثبيت إصدار",kAge:"متوسط عمر الإصدار (يوم)",kErr:"تعذّر فحصها",scoreLab:"درجة صحة التبعيات من 100",chStatus:"توزيع الحالات",chBehind:"إصدارات متأخرة عن الأحدث",chLicense:"التراخيص",input:"ملف التبعيات",inputHint:"الصق محتوى requirements.txt أو ارفع الملف. يدعم التثبيت == والنطاقات >= و~= والإضافات [extras] وعلامات البيئة ;. الأسطر غير المدعومة (روابط Git و-r) تُبلَّغ بصراحة ولا تُفحص زيفاً.",scan:"افحص الآن ضد PyPI",cancel:"إيقاف",sample:"مثال حقيقي قديم",upload:"ارفع ملفاً",clear:"مسح",pre:"تضمين الإصدارات التجريبية كأحدث",results:"نتائج الفحص",resultsHint:"اضغط أي حزمة لتفاصيلها: الثغرات المعروفة بإصدارك المثبّت (من بيانات PyPI/OSV)، الترخيص، عمر الإصدار، والإصلاح المقترح.",strategy:"استراتيجية الترقية:",stratSafe:"آمنة: أحدث إصدار ضمن نفس الرئيسي",stratLatest:"الأحدث دائماً",stratVuln:"إصلاح الثغرات فقط",dlReq:"requirements مُرقّى",copy:"نسخ المُرقّى",cli:"سكربت بايثون الحقيقي",cliHint:"نفس الفحص من سطر الأوامر، بمكتبة بايثون القياسية فقط (بدون أي تثبيت). يخرج برمز 1 إذا وجد ثغرات — مناسب لخطوط CI.",dlPy:"نزّل السكربت",how:"طريقة الاستخدام",privacy:"الخصوصية بصراحة: أسماء الحزم وإصداراتها تُرسل إلى pypi.org فقط لجلب بياناتها العامة، وبيانات فحصك لا تغادر جهازك. أسئلة صابونة العامة فقط تذهب لخادم صابونة. سجل الفحوصات (نص الإدخال والدرجة) محفوظ على جهازك ويمكن حذفه.",history:"سجل الفحوصات على جهازك",histEmpty:"لا فحوصات محفوظة بعد — كل فحص تكتمل نتائجه يُحفظ هنا مع درجته لتتبّع التحسّن.",log:"سجل الأحداث",credit:"المبرمج مرتضى",footNote:"مشروع حقيقي من برنامج المشاريع اليومية — بيانات حية من PyPI، ومساعد صابونة AI 🔴 بالزاوية.",sabName:"صابونة AI",sabSub:"مساعد المشروع — اسألني عن فحصك",sabPh:"اسأل صابونة…",send:"إرسال",
+st:{vulnerable:"ثغرات معروفة",major:"تأخر رئيسي",minor:"تأخر فرعي",patch:"تأخر تصحيحي",ok:"محدّثة",unpinned:"بدون تثبيت",notfound:"غير موجودة على PyPI",badpin:"إصدار غير منشور",error:"خطأ بالفحص",range:"نطاق إصدارات"},
+fAll:"الكل",behindUnit:"إصداراً خلف الأحدث",noBehind:"لا حزم متأخرة 🎉",unknownLic:"غير مذكور",
+kvPinned:"الإصدار المثبّت",kvLatest:"الأحدث على PyPI",kvAge:"عمر الإصدار المثبّت",kvLatestDate:"تاريخ الأحدث",kvLicense:"الترخيص",kvPy:"يتطلب بايثون",kvBehind:"إصدارات صدرت بعد إصدارك",kvSuggest:"الترقية المقترحة",days:"يوم",none:"—",
+vulnTitle:"ثغرات معروفة في إصدارك المثبّت",fixedIn:"يُصلح في",details:"التفاصيل على OSV",
+scoreParts:{vuln:"حزم بثغرات",major:"تأخر رئيسي",minor:"تأخر فرعي",patch:"تأخر تصحيحي",unpinned:"بدون تثبيت",range:"نطاقات",notfound:"غير موجودة/إصدار غائب",error:"أخطاء فحص"},
+scoreClean:"درجة كاملة: لا خصومات — كل الحزم محدّثة ومثبّتة وبلا ثغرات معروفة. 🎉",
+scoreIntro:"الدرجة تبدأ من 100 وتُخصم بصراحة:",perEach:"لكل حزمة",
+steps:["الصق محتوى requirements.txt (أو ارفع الملف، أو جرّب المثال القديم).","اضغط «افحص الآن» — تُجلب بيانات كل حزمة حياً من pypi.org مع تقدّم حقيقي.","راجع لوحة التحكم: درجة الصحة، الثغرات، والتأخر الرئيسي أولاً.","افتح أي حزمة لترى ثغرات إصدارك المثبّت وإصلاحها.","اختر استراتيجية الترقية ونزّل requirements المُرقّى، أو شغّل سكربت بايثون في CI."],
+logReady:"الاستوديو جاهز. الصق requirements.txt واضغط افحص.",logSample:"حُمّل المثال الحقيقي القديم.",logStart:function(n){return "بدء فحص "+n+" حزمة ضد PyPI الحي…";},logSkip:function(n){return "تُخطّي "+n+" سطراً غير مدعوم (روابط/خيارات) — بصراحة، بدون فحص زائف.";},logDone:function(s){return "اكتمل الفحص. درجة الصحة "+s+"/100.";},logCancel:"أُوقف الفحص بطلبك؛ النتائج الجزئية معروضة كما هي.",logEmpty:"لا حزم صالحة للفحص — الصق أسطراً مثل requests==2.31.0",logCopied:"نُسخ ملف الترقية.",logDl:function(f){return "نُزّل "+f;},
+prog:function(d,t,n){return "فحصت "+d+" من "+t+" — الآن: "+n;},
+histScore:"الدرجة",histPkgs:"حزمة",histVuln:"بثغرات",histLoad:"استعادة",histDel:"حذف",
+rangeNote:"نطاق غير مثبّت: يُقارن الأحدث ضمن نطاقك؛ ثغرات إصدار بعينه لا تُعرف بدون تثبيت.",
+unpinnedNote:"بدون إصدار: عند التثبيت ستأخذ الأحدث، لكن النتائج غير قابلة للتكرار — ثبّت الإصدار.",
+notfoundNote:"لم تُوجد على PyPI — تأكد من الاسم (ربما حزمة داخلية أو خطأ إملائي).",
+errNote:"تعذّر جلب بياناتها من PyPI (شبكة/مهلة). أعد الفحص لاحقاً.",
+yankedNote:"هذا الإصدار مسحوب (yanked) من PyPI!",
+dupNote:"مكررة بالملف — دُمجت شروطها.",
+rangeLatest:"الأحدث ضمن نطاقك",rangeOut:"يوجد أحدث خارج نطاقك",
+upgradeHead:"# مُرقّى بواسطة استوديو صحة تبعيات بايثون — المبرمج مرتضى",
+badpinNote:"الحزمة موجودة على PyPI لكن هذا الإصدار غير منشور (خطأ كتابي أو إصدار محلي).",
+rootFailNote:"تعذّر جلب بيانات الحزمة الكاملة من PyPI، فالأحدث غير مؤكد.",
+allYankedNote:"لا إصدار مستقر متاح على PyPI (الكل مسحوب أو تجريبي).",
+conflictNote:"تثبيتان متعارضان لنفس الحزمة بالملف — راجع الأسطر المكررة.",
+dupMarkerNote:"أسطر مكررة بعلامات بيئة مختلفة — دُمجت الشروط.",
+rangeNoneNote:"لا إصدار منشور يحقق نطاقك.",
+partialNote:function(d,t){return "فحص جزئي: "+d+" من "+t+" حزمة — الدرجة للجزء المفحوص فقط.";},
+noFilter:"لا نتائج لهذا الفلتر.",
+scanFirst:"افحص أولاً حتى تتوفر نتائج للتصدير.",
+copyFail:"تعذّر النسخ التلقائي — حدّد نص المعاينة وانسخه يدوياً.",
+fileBig:"الملف كبير جداً (الحد 2MB) — الصق محتوى requirements فقط.",
+fileBinary:"هذا الملف لا يبدو نصياً — ارفع requirements.txt نصياً.",
+fileErr:"تعذّرت قراءة الملف.",
+histClearAll:"حذف كل السجل",
+skippedWord:"تُخطّي",strategyWord:"الاستراتيجية",
+top7:"أعلى 7"},
+en:{title:"Python Dependency Health Studio",subtitle:"Check requirements.txt for real against live PyPI: outdated pins, known vulnerabilities, licenses, and a ready upgrade file — like Dependabot & Safety, in Arabic and English.",repo:"Repository",dash:"Dashboard",dashHint:"Every indicator is computed from a real live PyPI check — no decorative numbers. Paste your file below and press “Scan now”.",dashEmpty:"No scan yet. Try the ready example or paste your own requirements.txt — health score, indicators and live charts will appear here.",kTotal:"packages checked",kVuln:"with known vulnerabilities",kMajor:"a major version behind",kOutdated:"outdated (any level)",kOk:"up to date",kUnpinned:"without a pinned version",kAge:"avg pinned age (days)",kErr:"could not be checked",scoreLab:"Dependency health score / 100",chStatus:"Status distribution",chBehind:"Versions behind latest",chLicense:"Licenses",input:"Dependency file",inputHint:"Paste requirements.txt or upload the file. Supports == pins, >= and ~= ranges, [extras] and ; markers. Unsupported lines (Git URLs, -r) are reported honestly, never fake-checked.",scan:"Scan now against PyPI",cancel:"Stop",sample:"Real old example",upload:"Upload file",clear:"Clear",pre:"Count prereleases as latest",results:"Scan results",resultsHint:"Tap any package for details: known vulnerabilities in your pinned version (PyPI/OSV data), license, release age, and the suggested fix.",strategy:"Upgrade strategy:",stratSafe:"Safe: newest within same major",stratLatest:"Always latest",stratVuln:"Fix vulnerabilities only",dlReq:"Upgraded requirements",copy:"Copy upgraded",cli:"The real Python script",cliHint:"The same check from the command line, standard library only (nothing to install). Exits 1 when vulnerabilities are found — CI friendly.",dlPy:"Download script",how:"How to use",privacy:"Privacy, honestly: package names/versions go to pypi.org only for public data, and your scan data never leaves your device. Only general Sabouna questions go to the Sabouna server. Scan history (input text + score) is kept on your device and can be deleted.",history:"Scan history on your device",histEmpty:"No saved scans yet — every completed scan is saved here with its score so you can track improvement.",log:"Event log",credit:"Programmer Mortada",footNote:"A real project from the daily project program — live PyPI data, with the Sabouna AI assistant 🔴 in the corner.",sabName:"Sabouna AI",sabSub:"Project assistant — ask about your scan",sabPh:"Ask Sabouna…",send:"Send",
+st:{vulnerable:"Known vulnerabilities",major:"Major behind",minor:"Minor behind",patch:"Patch behind",ok:"Up to date",unpinned:"Unpinned",notfound:"Not on PyPI",badpin:"Version not published",error:"Check error",range:"Version range"},
+fAll:"All",behindUnit:"versions behind",noBehind:"Nothing behind 🎉",unknownLic:"Not stated",
+kvPinned:"Pinned version",kvLatest:"Latest on PyPI",kvAge:"Pinned release age",kvLatestDate:"Latest release date",kvLicense:"License",kvPy:"Requires Python",kvBehind:"Releases after yours",kvSuggest:"Suggested upgrade",days:"days",none:"—",
+vulnTitle:"Known vulnerabilities in your pinned version",fixedIn:"Fixed in",details:"Details on OSV",
+scoreParts:{vuln:"vulnerable packages",major:"major behind",minor:"minor behind",patch:"patch behind",unpinned:"unpinned",range:"ranges",notfound:"not found/bad pin",error:"check errors"},
+scoreClean:"Full score: no deductions — everything is pinned, current and free of known vulnerabilities. 🎉",
+scoreIntro:"Score starts at 100 with transparent deductions:",perEach:"per package",
+steps:["Paste your requirements.txt (or upload it, or try the old example).","Press “Scan now” — each package is fetched live from pypi.org with real progress.","Read the dashboard: health score, vulnerabilities and major lag first.","Open any package to see its pinned-version vulnerabilities and fix.","Pick an upgrade strategy and download the upgraded requirements, or run the Python script in CI."],
+logReady:"Studio ready. Paste requirements.txt and press scan.",logSample:"Real old example loaded.",logStart:function(n){return "Scanning "+n+" packages against live PyPI…";},logSkip:function(n){return "Skipped "+n+" unsupported lines (URLs/options) — honestly, no fake checks.";},logDone:function(s){return "Scan complete. Health score "+s+"/100.";},logCancel:"Scan stopped at your request; partial results shown as-is.",logEmpty:"No valid packages to scan — paste lines like requests==2.31.0",logCopied:"Upgraded file copied.",logDl:function(f){return "Downloaded "+f;},
+prog:function(d,t,n){return "Checked "+d+" of "+t+" — now: "+n;},
+histScore:"Score",histPkgs:"packages",histVuln:"vulnerable",histLoad:"Restore",histDel:"Delete",
+rangeNote:"Unpinned range: compared with the newest inside your range; per-version vulnerabilities need an exact pin.",
+unpinnedNote:"No version: installs will take the latest, but builds are not reproducible — pin it.",
+notfoundNote:"Not found on PyPI — check the name (internal package or typo?).",
+errNote:"Could not fetch its PyPI data (network/timeout). Re-scan later.",
+yankedNote:"This release is yanked on PyPI!",
+dupNote:"Duplicated in the file — constraints merged.",
+rangeLatest:"Newest inside your range",rangeOut:"A newer release exists outside your range",
+upgradeHead:"# Upgraded by Python Dependency Health Studio — Programmer Mortada",
+badpinNote:"The package exists on PyPI but this version is not published (typo or local build).",
+rootFailNote:"Could not fetch full package data from PyPI, so the latest is unconfirmed.",
+allYankedNote:"No stable release available on PyPI (all yanked or prerelease).",
+conflictNote:"Conflicting pins for the same package in the file — check duplicate lines.",
+dupMarkerNote:"Duplicate lines with different environment markers — constraints merged.",
+rangeNoneNote:"No published release satisfies your range.",
+partialNote:function(d,t){return "Partial scan: "+d+" of "+t+" packages — score covers the checked part only.";},
+noFilter:"No results for this filter.",
+scanFirst:"Scan first so there are results to export.",
+copyFail:"Automatic copy failed — select the preview text and copy manually.",
+fileBig:"File too large (2MB limit) — paste requirements content only.",
+fileBinary:"This file does not look like text — upload a text requirements.txt.",
+fileErr:"Could not read the file.",
+histClearAll:"Delete all history",
+skippedWord:"skipped",strategyWord:"strategy",
+top7:"top 7"}
+};
+function t(){return T[lang];}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function logEvent(msg,cls){
+  var box=$("eventLog"); if(!box) return;
+  var time=new Date().toLocaleTimeString(lang==="ar"?"ar-IQ":"en-GB",{hour12:false});
+  var div=document.createElement("div");
+  div.innerHTML='<span class="t">'+esc(time)+'</span><span class="'+(cls||"")+'">'+esc(msg)+"</span>";
+  box.prepend(div);
+  while(box.children.length>60) box.removeChild(box.lastChild);
+}
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir=(lang==="ar")?"rtl":"ltr";
+  document.querySelectorAll("[data-i]").forEach(function(el){
+    var k=el.getAttribute("data-i");
+    if(t()[k]) el.textContent=t()[k];
+  });
+  document.querySelectorAll("[data-i-ph]").forEach(function(el){el.placeholder=t()[el.getAttribute("data-i-ph")]||"";});
+  $("langBtn").innerHTML='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>'+((lang==="ar")?"English":"العربية");
+  $("stepsList").innerHTML=t().steps.map(function(s){return "<li>"+esc(s)+"</li>";}).join("");
+  try{localStorage.setItem("pdhs-lang",lang);}catch(e){}
+  renderAll(); renderHistory(); renderSabQuick();
+}
+</script>
+<script>
+"use strict";
+function fetchJson(url,timeoutMs){
+  return new Promise(function(resolve,reject){
+    var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+    if(ctrl)state.aborters.push(ctrl);
+    var timer=setTimeout(function(){if(ctrl)ctrl.abort();reject(new Error("timeout"));},timeoutMs||15000);
+    fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+      if(r.status===404){clearTimeout(timer);var e=new Error("notfound");e.code=404;reject(e);return;}
+      if(!r.ok){clearTimeout(timer);reject(new Error("http "+r.status));return;}
+      r.json().then(function(j){clearTimeout(timer);resolve(j);},
+        function(e){clearTimeout(timer);reject(e);});
+    }).catch(function(e){clearTimeout(timer);reject(e);});
+  });
+}
+function cleanLicense(info){
+  var lic=(info.license_expression||info.license||"").trim();
+  if(lic&&lic.length<=60&&lic.indexOf("\n")<0) return lic;
+  var cls=(info.classifiers||[]).filter(function(c){return c.indexOf("License ::")===0;});
+  if(cls.length) return cls[cls.length-1].split("::").pop().trim();
+  return lic?lic.slice(0,60):"";
+}
+function slimReleases(releases){
+  var out={};
+  Object.keys(releases||{}).forEach(function(v){
+    var files=releases[v]||[];
+    out[v]=files.slice(0,3).map(function(f){
+      return {yanked:!!f.yanked,upload_time_iso_8601:f.upload_time_iso_8601||f.upload_time||null};
+    });
+    if(files.length&&files.every(function(f){return f.yanked;}))
+      out[v]=out[v].map(function(f){f.yanked=true;return f;});
+  });
+  return out;
+}
+function checkPackage(item,includePre){
+  var pinned=C.pinnedVersion(item);
+  var base="https://pypi.org/pypi/"+encodeURIComponent(item.name);
+  var rootP=fetchJson(base+"/json").then(function(j){return{ok:true,j:j};},
+    function(e){return{ok:false,e:e};});
+  var pinP=pinned?fetchJson(base+"/"+encodeURIComponent(pinned)+"/json")
+    .then(function(j){return{ok:true,j:j};},function(e){return{ok:false,e:e};})
+    :Promise.resolve(null);
+  return Promise.all([rootP,pinP]).then(function(out){
+    var root=out[0],pin=out[1];
+    function baseResult(){
+      return {name:item.name,extras:item.extras,specs:item.specs,marker:item.marker,raw:item.raw,
+        duplicate:item.duplicate,pinned:pinned,latest:null,license:"",requiresPython:"",summary:"",
+        releases:{},vulns:[],vulnFixedIn:[],yanked:false,pinnedDate:null,latestDate:null,behind:0,
+        status:"error",noteKeys:[],rangeLatest:null};
+    }
+    var r=baseResult();
+    if(item.conflict)r.noteKeys.push("conflictNote");
+    if(item.dupMarker)r.noteKeys.push("dupMarkerNote");
+    else if(item.duplicate)r.noteKeys.push("dupNote");
+    if(!root.ok){
+      r.status=(root.e&&root.e.code===404)?"notfound":"error";
+      r.noteKeys.push(r.status==="notfound"?"notfoundNote":"errNote");
+      return r;
+    }
+    var info=root.j.info||{},releases=slimReleases(root.j.releases||{});
+    r.releases=releases;
+    r.license=cleanLicense(info);
+    r.requiresPython=info.requires_python||"";
+    r.summary=info.summary||"";
+    r.latest=C.latestFromReleases(releases,includePre);
+    if(!r.latest)r.noteKeys.push("allYankedNote");
+    r.latestDate=r.latest?C.releaseDate(releases,r.latest):null;
+    if(pinned){
+      r.pinnedDate=C.releaseDate(releases,pinned);
+      var files=releases[pinned]||[];
+      r.yanked=files.length>0&&files.every(function(f){return f.yanked;});
+      if(r.latest)r.behind=C.versionsBetween(releases,pinned,r.latest,includePre);
+      if(!pin.ok&&pin.e&&pin.e.code===404){
+        r.status="badpin";r.noteKeys.push("badpinNote");
+        return r;
+      }
+      if(!pin.ok){
+        r.status="error";r.noteKeys.push("errNote");
+        return r;
+      }
+      var seenCve={};
+      r.vulns=(pin.j.vulnerabilities||[]).map(function(v){
+        return{id:v.id,aliases:v.aliases||[],details:v.details||"",fixed_in:v.fixed_in||[],link:v.link||""};
+      }).filter(function(v){
+        var cves=[v.id].concat(v.aliases).filter(function(x){return /^CVE-/i.test(x);});
+        if(cves.length&&cves.some(function(c){return seenCve[c];}))return false;
+        cves.forEach(function(c){seenCve[c]=1;});
+        return true;
+      });
+      r.vulnFixedIn=r.vulns.reduce(function(a,v){return a.concat(v.fixed_in);},[]);
+      var lvl=r.latest?C.bumpLevel(pinned,r.latest):"unknown";
+      r.status=r.vulns.length?"vulnerable":(lvl==="unknown"?"error":lvl);
+      if(r.yanked)r.noteKeys.push("yankedNote");
+      return r;
+    }
+    if(item.specs.length){
+      var inRange=Object.keys(releases).filter(function(v){
+        var files=releases[v]||[];
+        return files.length&&!files.every(function(f){return f.yanked;})&&
+          (includePre||!C.isPrerelease(v))&&C.satisfies(v,item.specs);
+      }).sort(C.cmpVersion);
+      r.rangeLatest=inRange.length?inRange[inRange.length-1]:null;
+      r.status="range";
+      r.noteKeys.push("rangeNote");
+      if(!r.rangeLatest)r.noteKeys.push("rangeNoneNote");
+      return r;
+    }
+    r.status="unpinned";r.noteKeys.push("unpinnedNote");
+    return r;
+  });
+}
+function setScanControls(on){
+  ["sampleBtn","sampleBtn2","clearBtn","preChk"].forEach(function(id){
+    var el=$(id);if(el)el.disabled=on;
+  });
+  var fi=$("fileInput");if(fi)fi.disabled=on;
+}
+function scan(){
+  if(state.scanning) return;
+  var inputSnapshot=$("reqInput").value;
+  var parsed=C.parseRequirements(inputSnapshot);
+  if(!parsed.items.length){
+    logEvent(t().logEmpty,"e-warn");
+    if(parsed.skipped.length)logEvent(t().logSkip(parsed.skipped.length),"e-warn");
+    $("progTxt").textContent=t().logEmpty;return;
+  }
+  state.skipped=parsed.skipped;
+  state.scanning=true;state.cancelled=false;state.results=[];state.filter="all";
+  state.partial=null;state.openPkgs={};state.aborters=[];
+  var myId=++state.scanId;
+  $("scanBtn").disabled=true;$("cancelBtn").style.display="";
+  setScanControls(true);
+  $("progWrap").classList.add("on");$("progBar").style.width="0";
+  logEvent(t().logStart(parsed.items.length));
+  if(parsed.skipped.length) logEvent(t().logSkip(parsed.skipped.length),"e-warn");
+  var includePre=$("preChk").checked;
+  var queue=parsed.items.slice(),done=0,total=parsed.items.length,lastRender=0;
+  var order={};parsed.items.forEach(function(it,i){order[it.normalized]=i;});
+  function worker(){
+    if(state.cancelled||!queue.length) return Promise.resolve();
+    var item=queue.shift();
+    return checkPackage(item,includePre).then(function(r){
+      if(myId!==state.scanId)return;
+      state.results.push(r);done++;
+      $("progBar").style.width=Math.round(done/total*100)+"%";
+      $("progTxt").textContent=t().prog(done,total,item.name);
+      var now=Date.now();
+      if(now-lastRender>300||done===total){lastRender=now;renderAll();}
+      return worker();
+    });
+  }
+  var workers=[];for(var i=0;i<Math.min(4,total);i++)workers.push(worker());
+  Promise.all(workers).then(function(){
+    if(myId!==state.scanId)return;
+    state.scanning=false;
+    state.results.sort(function(a,b){return (order[C.normalizeName(a.name)]||0)-(order[C.normalizeName(b.name)]||0);});
+    $("scanBtn").disabled=false;$("cancelBtn").style.display="none";
+    setScanControls(false);
+    setTimeout(function(){
+      if(myId===state.scanId&&!state.scanning){
+        $("progWrap").classList.remove("on");$("progBar").style.width="0";
+      }
+    },600);
+    var hs=C.healthScore(state.results);
+    state.lastScore=hs.score;state.scannedAt=new Date().toISOString();
+    if(state.cancelled){
+      state.partial={done:state.results.length,total:total};
+      logEvent(t().logCancel,"e-warn");
+    }else{
+      logEvent(t().logDone(hs.score),hs.score>=80?"e-ok":(hs.score>=50?"e-warn":"e-bad"));
+      saveHistory(hs,inputSnapshot);
+    }
+    $("progTxt").textContent=state.partial?t().partialNote(state.partial.done,state.partial.total):"";
+    renderAll();
+    $("dashCard").scrollIntoView({behavior:reducedMotion()?"auto":"smooth",block:"start"});
+  }).catch(function(){
+    state.scanning=false;$("scanBtn").disabled=false;$("cancelBtn").style.display="none";
+    setScanControls(false);renderAll();
+  });
+}
+function reducedMotion(){
+  return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+function animateNum(el,to){
+  if(el._raf)cancelAnimationFrame(el._raf);
+  if(reducedMotion()){el.textContent=to;return;}
+  var from=parseInt(el.textContent,10)||0,start=null;
+  function step(ts){
+    if(!start)start=ts;
+    var p=Math.min(1,(ts-start)/650);
+    el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-p,3)));
+    if(p<1)el._raf=requestAnimationFrame(step);
+  }
+  el._raf=requestAnimationFrame(step);
+}
+var STATUS_COLORS={vulnerable:"#fb7185",major:"#fb923c",minor:"#fbbf24",patch:"#38bdf8",ok:"#34d399",unpinned:"#a78bfa",range:"#2dd4bf",notfound:"#94a3b8",badpin:"#f472b6",error:"#64748b"};
+function renderDash(){
+  var res=state.results;
+  $("dashEmpty").style.display=res.length?"none":"";
+  $("dashBody").style.display=res.length?"":"none";
+  if(!res.length)return;
+  var counts={};res.forEach(function(r){counts[r.status]=(counts[r.status]||0)+1;});
+  var majorLag=0,outdated=0;
+  res.forEach(function(r){
+    if(r.pinned&&r.latest){
+      var lvl=C.bumpLevel(r.pinned,r.latest);
+      if(lvl==="major")majorLag++;
+      if(lvl==="major"||lvl==="minor"||lvl==="patch")outdated++;
+    }
+  });
+  animateNum($("kTotal"),res.length);
+  animateNum($("kVuln"),counts.vulnerable||0);
+  animateNum($("kMajor"),majorLag);
+  animateNum($("kOutdated"),outdated);
+  animateNum($("kOk"),counts.ok||0);
+  animateNum($("kUnpinned"),(counts.unpinned||0)+(counts.range||0));
+  animateNum($("kErr"),(counts.error||0)+(counts.notfound||0)+(counts.badpin||0));
+  var ages=res.map(function(r){return C.ageDays(r.pinnedDate);}).filter(function(x){return x!==null;});
+  if(ages.length)animateNum($("kAge"),Math.round(ages.reduce(function(a,b){return a+b;},0)/ages.length));
+  else $("kAge").textContent="—";
+  var hs=C.healthScore(res);
+  animateNum($("scoreNum"),hs.score);
+  var gv=$("gaugeVal");
+  gv.style.stroke=hs.score>=80?"#34d399":(hs.score>=50?"#fbbf24":"#fb7185");
+  requestAnimationFrame(function(){gv.style.strokeDashoffset=String(452.4*(1-hs.score/100));});
+  var allOk=res.every(function(r){return r.status==="ok"&&!r.yanked;});
+  $("scoreExplain").textContent=(state.partial?t().partialNote(state.partial.done,state.partial.total)+" ":"")+
+    (hs.parts.length?
+    t().scoreIntro+" "+hs.parts.map(function(p){return "−"+p.points+" "+t().scoreParts[p.key]+" ("+p.count+")";}).join(" · "):
+    (allOk?t().scoreClean:t().scoreIntro+" —"));
+  /* donut */
+  var order=["vulnerable","major","minor","patch","range","unpinned","ok","notfound","badpin","error"];
+  var circ=2*Math.PI*46,off=0,svg="",legend="";
+  order.forEach(function(s){
+    var n=counts[s]||0;if(!n)return;
+    var frac=n/res.length;
+    svg+='<circle cx="60" cy="60" r="46" stroke="'+STATUS_COLORS[s]+'" stroke-dasharray="'+(frac*circ).toFixed(1)+" "+circ.toFixed(1)+'" stroke-dashoffset="'+(-off*circ).toFixed(1)+'" transform="rotate(-90 60 60)"/>';
+    legend+='<div><span class="dot" style="background:'+STATUS_COLORS[s]+'"></span>'+esc(t().st[s])+" <b>"+n+"</b></div>";
+    off+=frac;
+  });
+  $("donut").innerHTML=svg;$("donutLegend").innerHTML=legend;
+  if(!reducedMotion()){
+    var circles=$("donut").querySelectorAll("circle"),finals=[];
+    circles.forEach(function(c){finals.push(c.getAttribute("stroke-dasharray"));c.setAttribute("stroke-dasharray","0 "+circ.toFixed(1));});
+    requestAnimationFrame(function(){requestAnimationFrame(function(){
+      circles.forEach(function(c,i){c.setAttribute("stroke-dasharray",finals[i]);});
+    });});
+  }
+  /* behind bars */
+  var behind=res.filter(function(r){return r.behind>0;}).sort(function(a,b){return b.behind-a.behind;}).slice(0,7);
+  var maxB=behind.length?behind[0].behind:1;
+  $("behindBars").innerHTML=behind.length?behind.map(function(r){
+    return '<div class="barRow"><span class="nm" dir="ltr">'+esc(r.name)+'</span><div class="barTrack"><div class="barFill" data-w="'+Math.max(4,Math.round(r.behind/maxB*100))+'" style="width:0%"></div></div><span class="v">'+r.behind+"</span></div>";
+  }).join(""):'<p class="hint">'+esc(t().noBehind)+"</p>";
+  /* license bars */
+  var lic={};res.forEach(function(r){var k=r.license||t().unknownLic;lic[k]=(lic[k]||0)+1;});
+  var licArr=Object.keys(lic).map(function(k){return[k,lic[k]];}).sort(function(a,b){return b[1]-a[1];}).slice(0,7);
+  var maxL=licArr.length?licArr[0][1]:1;
+  $("licenseBars").innerHTML=licArr.map(function(pair){
+    return '<div class="barRow"><span class="nm" title="'+esc(pair[0])+'">'+esc(pair[0])+'</span><div class="barTrack"><div class="barFill" data-w="'+Math.max(3,Math.round(pair[1]/maxL*100))+'" style="width:0%;background:linear-gradient(90deg,#059669,#38bdf8)"></div></div><span class="v">'+pair[1]+"</span></div>";
+  }).join("");
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    document.querySelectorAll(".barFill[data-w]").forEach(function(b){b.style.width=b.getAttribute("data-w")+"%";});
+  });});
+}
+function specText(r){
+  return r.specs.map(function(s){return s.op+s.version;}).join(",");
+}
+function renderResults(){
+  var res=state.results;
+  $("resultsCard").style.display=res.length?"":"none";
+  if(!res.length)return;
+  var counts={};res.forEach(function(r){counts[r.status]=(counts[r.status]||0)+1;});
+  var filters=[["all",t().fAll,res.length]];
+  ["vulnerable","major","minor","patch","range","unpinned","ok","notfound","badpin","error"].forEach(function(s){
+    if(counts[s])filters.push([s,t().st[s],counts[s]]);
+  });
+  $("filters").innerHTML=filters.map(function(f){
+    return '<button type="button" class="chip'+(state.filter===f[0]?" on":"")+'" data-filter="'+f[0]+'">'+esc(f[1])+" · "+f[2]+"</button>";
+  }).join("");
+  document.querySelectorAll("[data-filter]").forEach(function(b){
+    b.addEventListener("click",function(){state.filter=b.getAttribute("data-filter");renderResults();});
+  });
+  var strategy=$("strategySel").value,includePre=$("preChk").checked;
+  var shown=res.filter(function(r){return state.filter==="all"||r.status===state.filter;});
+  var sev={vulnerable:0,major:1,notfound:2,badpin:2,minor:3,error:4,patch:5,range:6,unpinned:7,ok:8};
+  shown=shown.slice().sort(function(a,b){return (sev[a.status]-sev[b.status])||(b.behind-a.behind);});
+  $("pkgList").innerHTML=shown.map(function(r,idx){
+    var target=C.upgradeTarget(r,strategy,includePre);
+    var age=C.ageDays(r.pinnedDate);
+    var badgeCls={vulnerable:"b-vuln",major:"b-major",minor:"b-minor",patch:"b-patch",ok:"b-ok",unpinned:"b-unpinned",range:"b-patch",notfound:"b-err",badpin:"b-vuln",error:"b-err"}[r.status];
+    var flow=r.pinned?('<span>'+esc(r.pinned)+'</span>'+(r.latest&&r.latest!==r.pinned?'<span class="arr">➜</span><span class="to">'+esc(r.latest)+"</span>":"")):
+      (r.latest?'<span class="to">'+esc(r.latest)+"</span>":"");
+    var vulnHtml=r.vulns.length?'<div class="vuln"><b>⚠️ '+esc(t().vulnTitle)+" ("+r.vulns.length+")</b>"+
+      r.vulns.map(function(v){
+        return '<div style="margin-top:8px"><span class="vid">'+esc(v.id)+"</span>"+
+          (v.aliases.length?' <span dir="ltr">('+esc(v.aliases.join(", "))+")</span>":"")+
+          (v.fixed_in.length?" — "+esc(t().fixedIn)+' <b dir="ltr">'+esc(v.fixed_in.join(", "))+"</b>":"")+
+          (v.details?'<div style="color:var(--mut)">'+esc(v.details.slice(0,320))+"</div>":"")+
+          (/^https:\/\//i.test(v.link||"")?' <a href="'+esc(v.link)+'" target="_blank" rel="noopener noreferrer">'+esc(t().details)+" ↗</a>":"")+"</div>";
+      }).join("")+"</div>":"";
+    return '<div class="pkg'+(state.openPkgs[r.name]?" open":"")+'" style="animation-delay:'+Math.min(idx*45,450)+'ms">'+
+      '<div class="pkgHead" data-pkg="'+esc(r.name)+'">'+
+        '<span class="pkgName">'+esc(r.name)+(r.extras.length?"<small>["+esc(r.extras.join(","))+"]</small>":"")+"</span>"+
+        '<span class="badge '+badgeCls+'">'+esc(t().st[r.status])+(r.vulns.length?" · "+r.vulns.length:"")+"</span>"+
+        '<span class="verFlow">'+flow+"</span>"+
+        (r.behind?'<span class="hint">'+r.behind+" "+esc(t().behindUnit)+"</span>":"")+
+        '<span style="margin-inline-start:auto;color:var(--mut)">▾</span>'+
+      "</div>"+
+      '<div class="pkgBody">'+
+        (r.summary?'<p class="hint" style="margin-top:12px" dir="auto">'+esc(r.summary)+"</p>":"")+
+        '<div class="kv">'+
+          "<div><div class='k'>"+esc(t().kvPinned)+'</div><div class="v" dir="ltr">'+esc(r.pinned||specText(r)||t().none)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvLatest)+'</div><div class="v" dir="ltr">'+esc(r.latest||t().none)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvAge)+'</div><div class="v">'+(age===null?t().none:age+" "+esc(t().days))+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvLatestDate)+'</div><div class="v" dir="ltr">'+esc(r.latestDate?r.latestDate.slice(0,10):t().none)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvLicense)+'</div><div class="v">'+esc(r.license||t().unknownLic)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvPy)+'</div><div class="v" dir="ltr">'+esc(r.requiresPython||t().none)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvBehind)+'</div><div class="v">'+(r.pinned?r.behind:t().none)+"</div></div>"+
+          "<div><div class='k'>"+esc(t().kvSuggest)+'</div><div class="v" dir="ltr">'+esc(target?r.name+"=="+target:t().none)+"</div></div>"+
+        "</div>"+
+        ((r.noteKeys&&r.noteKeys.length)?'<p class="hint" style="margin-top:12px">ℹ️ '+esc(r.noteKeys.map(function(k){return t()[k]||k;}).join(" "))+"</p>":"")+
+        vulnHtml+
+      "</div></div>";
+  }).join("");
+  if(!shown.length)$("pkgList").innerHTML='<p class="hint" style="margin-top:14px">'+esc(t().noFilter)+"</p>";
+  document.querySelectorAll("[data-pkg]").forEach(function(h){
+    h.addEventListener("click",function(){
+      h.parentElement.classList.toggle("open");
+      state.openPkgs[h.getAttribute("data-pkg")]=h.parentElement.classList.contains("open");
+    });
+  });
+  updateUpgradePreview();
+}
+function buildUpgraded(){
+  var strategy=$("strategySel").value,includePre=$("preChk").checked;
+  var lines=[t().upgradeHead,"# "+new Date().toISOString().slice(0,10)+" · "+t().strategyWord+": "+strategy];
+  state.results.forEach(function(r){
+    var target=C.upgradeTarget(r,strategy,includePre);
+    var extras=r.extras.length?"["+r.extras.join(",")+"]":"";
+    var marker=r.marker?"; "+r.marker:"";
+    if(target&&r.status!=="notfound"&&r.status!=="error"&&r.status!=="badpin"){
+      lines.push(r.name+extras+"=="+target+marker);
+    }else{
+      lines.push(r.raw+"  # ⚠ "+t().st[r.status]);
+    }
+  });
+  state.skipped.forEach(function(s){lines.push("# "+t().skippedWord+" ("+s.reason+"): "+s.raw);});
+  return lines.join("\n")+"\n";
+}
+function updateUpgradePreview(){
+  var pre=$("upgradePreview");
+  if(!state.results.length){pre.style.display="none";return;}
+  pre.style.display="";pre.textContent=buildUpgraded();
+}
+function renderAll(){renderDash();renderResults();}
+function download(name,content,type){
+  var blob=new Blob([content],{type:type||"text/plain;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},400);
+  logEvent(t().logDl(name),"e-ok");
+}
+</script>
+<script>
+"use strict";
+/* ===== History (localStorage, real scans only) ===== */
+function loadHistory(){
+  try{
+    var h=JSON.parse(localStorage.getItem("pdhs-history")||"[]");
+    if(!Array.isArray(h))return[];
+    return h.filter(function(e){return e&&typeof e==="object"&&e.at&&!isNaN(Date.parse(e.at));})
+      .map(function(e){return{at:e.at,score:Number(e.score)||0,total:Number(e.total)||0,
+        vuln:Number(e.vuln)||0,input:typeof e.input==="string"?e.input:""};})
+      .slice(0,12);
+  }catch(e){return[];}
+}
+function storeHistory(h){
+  try{localStorage.setItem("pdhs-history",JSON.stringify(h));return true;}
+  catch(e){
+    try{
+      var slim=h.map(function(x){return{at:x.at,score:x.score,total:x.total,vuln:x.vuln,input:""};});
+      localStorage.setItem("pdhs-history",JSON.stringify(slim));return true;
+    }catch(e2){return false;}
+  }
+}
+function saveHistory(hs,inputSnapshot){
+  var h=loadHistory();
+  h.unshift({at:state.scannedAt,score:hs.score,total:state.results.length,
+    vuln:state.results.filter(function(r){return r.status==="vulnerable";}).length,
+    input:String(inputSnapshot||"").slice(0,30000)});
+  storeHistory(h.slice(0,12));
+  renderHistory();
+}
+function renderHistory(){
+  var h=loadHistory(),box=$("historyBox");
+  if(!h.length){box.innerHTML='<p class="hint">'+esc(t().histEmpty)+"</p>";return;}
+  box.innerHTML=h.map(function(e,i){
+    var d=new Date(e.at);
+    return '<div class="histRow"><span dir="ltr">'+esc(d.toLocaleString(lang==="ar"?"ar-IQ":"en-GB"))+"</span>"+
+      '<span>'+esc(t().histScore)+' <span class="sc" style="color:'+(e.score>=80?"var(--ok)":e.score>=50?"var(--warn)":"var(--bad)")+'">'+esc(e.score)+"</span></span>"+
+      "<span>"+esc(e.total)+" "+esc(t().histPkgs)+" · "+esc(e.vuln)+" "+esc(t().histVuln)+"</span>"+
+      '<span><button type="button" class="chip" data-hist-load="'+i+'">'+esc(t().histLoad)+'</button> '+
+      '<button type="button" class="chip" data-hist-del="'+i+'">'+esc(t().histDel)+"</button></span></div>";
+  }).join("")+'<div class="row"><button type="button" class="chip" id="histClearAll">'+esc(t().histClearAll)+"</button></div>";
+  box.querySelectorAll("[data-hist-load]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var e=loadHistory()[+b.getAttribute("data-hist-load")];
+      if(e){$("reqInput").value=e.input;window.scrollTo({top:0,behavior:reducedMotion()?"auto":"smooth"});}
+    });
+  });
+  box.querySelectorAll("[data-hist-del]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var h2=loadHistory();h2.splice(+b.getAttribute("data-hist-del"),1);
+      storeHistory(h2);renderHistory();
+    });
+  });
+  var ca=$("histClearAll");
+  if(ca)ca.addEventListener("click",function(){storeHistory([]);renderHistory();});
+}
+/* ===== Wiring ===== */
+$("langBtn").addEventListener("click",function(){lang=(lang==="ar")?"en":"ar";applyLang();});
+$("scanBtn").addEventListener("click",scan);
+$("cancelBtn").addEventListener("click",function(){
+  state.cancelled=true;
+  state.aborters.forEach(function(c){try{c.abort();}catch(e){}});
+  $("progTxt").textContent=t().logCancel;
+});
+function loadSample(){$("reqInput").value=SAMPLE;logEvent(t().logSample);scan();}
+$("sampleBtn").addEventListener("click",loadSample);
+$("sampleBtn2").addEventListener("click",loadSample);
+$("clearBtn").addEventListener("click",function(){
+  state.scanId++;state.scanning=false;
+  if(state.aborters)state.aborters.forEach(function(c){try{c.abort();}catch(e){}});
+  $("scanBtn").disabled=false;$("cancelBtn").style.display="none";setScanControls(false);
+  $("reqInput").value="";state.results=[];state.skipped=[];state.filter="all";state.partial=null;renderAll();
+});
+$("fileInput").addEventListener("change",function(ev){
+  var f=ev.target.files&&ev.target.files[0];
+  ev.target.value="";
+  if(!f)return;
+  if(f.size>2*1024*1024){logEvent(t().fileBig,"e-warn");$("progTxt").textContent=t().fileBig;return;}
+  var rd=new FileReader();
+  rd.onload=function(){
+    var txt=String(rd.result||"");
+    if(txt.indexOf("\u0000")>=0){logEvent(t().fileBinary,"e-warn");$("progTxt").textContent=t().fileBinary;return;}
+    $("reqInput").value=txt;logEvent(f.name);
+  };
+  rd.onerror=function(){logEvent(t().fileErr,"e-bad");};
+  rd.readAsText(f);
+});
+$("strategySel").addEventListener("change",renderResults);
+$("preChk").addEventListener("change",function(){if(state.results.length)scan();});
+function guardExport(){if(!state.results.length){logEvent(t().scanFirst,"e-warn");return false;}return true;}
+$("dlReqBtn").addEventListener("click",function(){if(guardExport())download("requirements-upgraded.txt",buildUpgraded());});
+$("copyReqBtn").addEventListener("click",function(){
+  if(!guardExport())return;
+  var txt=buildUpgraded();
+  function fallback(){
+    var pre=$("upgradePreview");
+    try{
+      var range=document.createRange();range.selectNodeContents(pre);
+      var sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+      if(document.execCommand&&document.execCommand("copy")){logEvent(t().logCopied,"e-ok");return;}
+    }catch(e){}
+    logEvent(t().copyFail,"e-warn");
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){logEvent(t().logCopied,"e-ok");},fallback);
+  }else fallback();
+});
+$("dlJsonBtn").addEventListener("click",function(){
+  if(!guardExport())return;
+  var report={generated:new Date().toISOString(),by:"Python Dependency Health Studio — Programmer Mortada",
+    complete:!state.partial,partial:state.partial,strategy:$("strategySel").value,
+    score:C.healthScore(state.results),skipped:state.skipped,
+    packages:state.results.map(function(r){
+      return{name:r.name,extras:r.extras,marker:r.marker,specs:r.specs,pinned:r.pinned,latest:r.latest,status:r.status,behind:r.behind,
+        license:r.license,requires_python:r.requiresPython,pinned_date:r.pinnedDate,latest_date:r.latestDate,
+        vulnerabilities:r.vulns.map(function(v){return{id:v.id,aliases:v.aliases,fixed_in:v.fixed_in,link:v.link};})};
+    })};
+  download("dependency-health-report.json",JSON.stringify(report,null,2),"application/json");
+});
+$("dlCsvBtn").addEventListener("click",function(){
+  if(!guardExport())return;
+  function q(s){s=String(s==null?"":s);if(/^[=+\-@\t]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+  var rows=[["name","pinned","latest","status","versions_behind","license","vulnerabilities","fixed_in"]];
+  state.results.forEach(function(r){
+    rows.push([r.name,r.pinned||"",r.latest||"",r.status,r.behind,r.license||"",
+      r.vulns.map(function(v){return v.id;}).join(" "),r.vulnFixedIn.join(" ")]);
+  });
+  download("dependency-health-report.csv","\uFEFF"+rows.map(function(r){return r.map(q).join(",");}).join("\n")+"\n","text/csv;charset=utf-8");
+});
+$("dlPyBtn").addEventListener("click",function(){
+  fetch("dependency_health.py").then(function(r){
+    if(!r.ok)throw new Error("http");
+    return r.text();
+  }).then(function(txt){download("dependency_health.py",txt,"text/x-python");})
+  .catch(function(){
+    logEvent("dependency_health.py → GitHub","e-warn");
+    window.open("https://github.com/Murtaza-omr/python-dependency-health-studio/blob/main/dependency_health.py","_blank","noopener");
+  });
+});
+/* ===== Sabouna AI assistant ===== */
+var sabHistory=[];
+function sabSay(text,me){
+  var box=$("sabMsgs"),div=document.createElement("div");
+  div.className="msg "+(me?"me":"bot");div.textContent=text;
+  box.appendChild(div);box.scrollTop=box.scrollHeight;
+  return div;
+}
+function sabQuickItems(){
+  return lang==="ar"?
+    ["شنو هذا المشروع؟","شلون أستخدمه؟","شنو درجة الصحة؟","عندي ثغرات؟","شنو أخطر حزمة؟","شلون أرقّي؟"]:
+    ["What is this?","How do I use it?","What is the health score?","Any vulnerabilities?","Worst package?","How do I upgrade?"];
+}
+function renderSabQuick(){
+  $("sabQuick").innerHTML=sabQuickItems().map(function(q){
+    return '<button type="button">'+esc(q)+"</button>";
+  }).join("");
+  $("sabQuick").querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click",function(){sabAsk(b.textContent);});
+  });
+}
+function sabLocalAnswer(q){
+  var s=q.toLowerCase(),ar=lang==="ar",res=state.results;
+  function has(){for(var i=0;i<arguments.length;i++)if(s.indexOf(arguments[i])>=0)return true;return false;}
+  if(has("اسمك","منو انت","من أنت","your name","who are you"))
+    return ar?"أنا صابونة AI 🔴 مساعد هذا المشروع، صنّعني المبرمج مرتضى. اسألني عن فحص تبعياتك!":
+              "I'm Sabouna AI 🔴, this project's assistant, made by Programmer Mortada. Ask me about your dependency scan!";
+  if(has("صنعك","طوّرك","طورك","who made","who built","developer"))
+    return ar?"مطوّري هو المبرمج مرتضى (Programmer Mortada).":"My developer is Programmer Mortada (المبرمج مرتضى).";
+  if(has("شنو هذا","ما هذا","what is this","about this","about the project","this project"))
+    return ar?"هذا استوديو صحة تبعيات بايثون: يفحص requirements.txt فعلياً ضد PyPI الحي — يكشف الإصدارات القديمة والثغرات المعروفة بإصدارك المثبّت والتراخيص، ويولّد ملف ترقية جاهزاً. مثل Dependabot وSafety، بالعربي.":
+              "This is the Python Dependency Health Studio: it checks requirements.txt for real against live PyPI — outdated pins, known vulnerabilities in your exact pinned version, licenses — and generates an upgraded file. Like Dependabot & Safety, bilingual.";
+  if(has("شلون أستخدم","كيف أستخدم","how do i use","how to use","استخدام"))
+    return ar?"١) الصق requirements.txt أو اضغط «مثال حقيقي قديم». ٢) اضغط «افحص الآن». ٣) راجع لوحة التحكم والثغرات. ٤) اختر استراتيجية الترقية ونزّل الملف المُرقّى.":
+              "1) Paste requirements.txt or tap the old example. 2) Press Scan. 3) Read the dashboard and vulnerabilities. 4) Pick a strategy and download the upgraded file.";
+  if(has("درجة","score","health score","dependency health")){
+    if(!res.length)return ar?"درجة الصحة تبدأ من 100 وتُخصم لكل حزمة (بسقف لكل نوع): ثغرات −15 (سقف 45)، تأخر رئيسي −8 (32)، فرعي −4 (20)، تصحيحي −1 (8)، بدون تثبيت −3 (12)، نطاق −1 (6)، غير موجودة/إصدار غائب −5 (15)، خطأ فحص −2 (6). افحص أولاً حتى أحسب درجتك الحقيقية.":
+      "Score starts at 100, deducted per package (capped per type): vulnerable −15 (cap 45), major −8 (32), minor −4 (20), patch −1 (8), unpinned −3 (12), range −1 (6), not found/bad pin −5 (15), check error −2 (6). Run a scan for your real score.";
+    var hs=C.healthScore(res);
+    return (ar?"درجة صحة فحصك الحالي ":"Your current health score is ")+hs.score+"/100"+
+      (hs.parts.length?". "+(ar?"الخصومات: ":"Deductions: ")+hs.parts.map(function(p){return "−"+p.points+" "+t().scoreParts[p.key]+" ("+p.count+")";}).join(" · "):
+      (res.every(function(r){return r.status==="ok"&&!r.yanked;})?
+        (ar?". نظيفة تماماً 🎉":". Perfectly clean 🎉"):
+        (ar?". بلا خصومات، لكن راجع ملاحظات الحزم.":". No deductions, but check package notes.")));
+  }
+  if(has("ثغر","vulnerab","cve","أمان")){
+    if(!res.length)return ar?"افحص ملفك أولاً، وبعدها أخبرك بالثغرات المعروفة بإصداراتك المثبّتة من بيانات PyPI/OSV.":
+      "Scan your file first, then I'll tell you the known vulnerabilities in your pinned versions from PyPI/OSV data.";
+    var v=res.filter(function(r){return r.status==="vulnerable";});
+    var pinnedChecked=res.filter(function(r){return r.pinned&&r.status!=="error"&&r.status!=="badpin"&&r.status!=="notfound";}).length;
+    var unchecked=res.length-pinnedChecked;
+    if(!v.length){
+      if(!pinnedChecked)return ar?"لم يُفحص أي إصدار مثبّت بعد (نطاقات/بدون تثبيت لا تُفحص ثغراتها) — ثبّت الإصدارات وافحص حتى أؤكد.":
+        "No pinned version was checked yet (ranges/unpinned have no per-version vuln check) — pin versions and scan to confirm.";
+      return (ar?"لا ثغرات معروفة بالإصدارات المثبّتة المفحوصة حسب بيانات PyPI/OSV الحالية. ✅":
+        "No known vulnerabilities in the checked pinned versions per current PyPI/OSV data. ✅")+
+        (unchecked?(ar?" ("+unchecked+" حزمة لم تُفحص ثغراتها)":" ("+unchecked+" packages not vuln-checked)"):"");
+    }
+    return (ar?"عندك ":"You have ")+v.length+(ar?" حزمة بثغرات معروفة:\n":" packages with known vulnerabilities:\n")+
+      v.map(function(r){return "• "+r.name+" "+r.pinned+" — "+r.vulns.length+
+        (r.vulnFixedIn.length?(ar?" ثغرة، يُصلح في ":" vulns, fixed in ")+r.vulnFixedIn.join(", "):
+          (ar?" ثغرة، لا إصلاح مذكور في OSV":" vulns, no fix listed in OSV"));}).join("\n");
+  }
+  if(has("أخطر","worst","أقدم","oldest","متأخر","outdated","قديم")){
+    if(!res.length)return ar?"افحص أولاً حتى أرتب لك الحزم بالأخطر والأقدم من بياناتك الحقيقية.":
+      "Scan first and I'll rank your packages by risk and age from your real data.";
+    var sorted=res.filter(function(r){return r.status!=="ok";}).sort(function(a,b){
+      var sev={vulnerable:0,major:1,minor:2,patch:3};
+      return ((sev[a.status]==null?9:sev[a.status])-(sev[b.status]==null?9:sev[b.status]))||(b.behind-a.behind);
+    }).slice(0,5);
+    if(!sorted.length)return ar?"كل الحزم محدّثة — لا أولوية إصلاح. 🎉":"Everything is up to date — nothing to fix. 🎉";
+    return (ar?"الأولوية للإصلاح:\n":"Fix priority:\n")+sorted.map(function(r){
+      return "• "+r.name+" "+(r.pinned||"")+" → "+(r.latest||"?")+" ("+t().st[r.status]+(r.behind?", "+r.behind+" "+t().behindUnit:"")+")";
+    }).join("\n");
+  }
+  if(has("أرقّي","ارقي","ترقية","upgrade","أحدّث","update")){
+    return ar?"بعد الفحص اختر الاستراتيجية أسفل النتائج: «آمنة» تبقى ضمن نفس الإصدار الرئيسي (وتهرب للثغرات عند الحاجة)، «الأحدث» ترقّي كل شيء، «الثغرات فقط» تلمس المصابة فقط. ثم نزّل requirements المُرقّى وجرّب مشروعك قبل الاعتماد.":
+      "After scanning, pick a strategy under the results: Safe stays within the same major (escaping only for vulnerabilities), Latest upgrades everything, Vuln-only touches affected packages. Download the upgraded requirements and test your project before committing.";
+  }
+  if(has("ترخيص","تراخيص","license")){
+    if(!res.length)return ar?"افحص أولاً وأعرض لك تراخيص حزمك من بيانات PyPI.":
+      "Scan first and I'll summarize your packages' licenses from PyPI data.";
+    var lic={};res.forEach(function(r){var k=r.license||t().unknownLic;lic[k]=(lic[k]||0)+1;});
+    return (ar?"تراخيص فحصك:\n":"Licenses in your scan:\n")+
+      Object.keys(lic).sort(function(a,b){return lic[b]-lic[a];}).map(function(k){return "• "+k+": "+lic[k];}).join("\n");
+  }
+  if(has("خصوصية","privacy","بياناتي","my data")){
+    return ar?"أسماء الحزم وإصداراتها تذهب إلى pypi.org فقط لجلب بياناتها العامة. أسئلة المشروع والبيانات أجاوبها محلياً هنا، والأسئلة العامة تذهب لخادم صابونة. فحوصاتك المحفوظة على جهازك فقط.":
+      "Package names/versions go to pypi.org only for public data. Project/data questions I answer locally; general questions go to the Sabouna server. Saved scans stay on your device.";
+  }
+  if(has("بايثون سكربت","سكربت","script","command line")||/(^|\s)ci(\s|$)/.test(s)){
+    return ar?"نعم: dependency_health.py بنفس الفحص من سطر الأوامر، مكتبة قياسية فقط، ويخرج برمز 1 عند وجود ثغرات — مثالي لـCI. نزّله من قسم «سكربت بايثون الحقيقي».":
+      "Yes: dependency_health.py runs the same check from the CLI, stdlib only, exits 1 on vulnerabilities — ideal for CI. Download it from the Python script section.";
+  }
+  if(has("ملخص","summary","نتيجة","result","كم حزمة","how many")){
+    if(!res.length)return ar?"لا فحص بعد — الصق ملفك واضغط «افحص الآن» أو جرّب المثال.":
+      "No scan yet — paste your file and press Scan, or try the example.";
+    var hs2=C.healthScore(res);
+    return (ar?"فحصت ":"Checked ")+res.length+(ar?" حزمة. الدرجة ":" packages. Score ")+hs2.score+"/100 · "+
+      (ar?"بثغرات: ":"vulnerable: ")+(hs2.counts.vuln||0)+" · "+(ar?"تأخر رئيسي: ":"major behind: ")+(hs2.counts.major||0)+
+      " · "+(ar?"محدّثة: ":"up to date: ")+res.filter(function(r){return r.status==="ok";}).length+".";
+  }
+  return null;
+}
+function sabAsk(q){
+  q=(q||"").trim();if(!q)return;
+  sabSay(q,true);
+  var local=sabLocalAnswer(q);
+  if(local){sabSay(local);return;}
+  var wait=sabSay("");
+  wait.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
+  fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({message:q,project:"python-dependency-health-studio",lang:lang,history:sabHistory.slice(-10)}),
+    signal:(typeof AbortController!=="undefined")?AbortSignal.timeout?AbortSignal.timeout(25000):undefined:undefined
+  }).then(function(r){return r.json().catch(function(){return{};}).then(function(j){return{ok:r.ok,j:j};});})
+  .then(function(out){
+    if(out.ok&&out.j&&out.j.reply){wait.textContent=out.j.reply;
+      sabHistory.push({role:"user",content:q});sabHistory.push({role:"assistant",content:out.j.reply});}
+    else{
+      wait.textContent=(out.j&&out.j.error)||(lang==="ar"?
+        "عذراً، خدمة صابونة العامة غير متاحة حالياً. أسئلة المشروع وفحصك أجاوبها هنا محلياً — جرّب الأزرار السريعة.":
+        "Sorry, the general Sabouna service is unavailable right now. Project and scan questions I answer locally — try the quick buttons.");
+    }
+    $("sabMsgs").scrollTop=$("sabMsgs").scrollHeight;
+  }).catch(function(){
+    wait.textContent=lang==="ar"?
+      "عذراً، تعذّر الوصول لخادم صابونة حالياً. أسئلة المشروع وفحصك أجاوبها هنا محلياً — جرّب الأزرار السريعة.":
+      "Sorry, the Sabouna server is unreachable right now. Project and scan questions I answer locally — try the quick buttons.";
+    $("sabMsgs").scrollTop=$("sabMsgs").scrollHeight;
+  });
+}
+$("sabBtn").addEventListener("click",function(){
+  var p=$("sabPanel");p.classList.toggle("hide");
+  var open=!p.classList.contains("hide");
+  $("sabBtn").setAttribute("aria-expanded",open?"true":"false");
+  if(open)$("sabInput").focus();
+  if(!p.classList.contains("hide")&&!$("sabMsgs").children.length){
+    sabSay(lang==="ar"?"هلا! أنا صابونة AI 🔴 اسألني عن هذا المشروع أو عن نتائج فحصك — الثغرات، الدرجة، والترقية.":
+      "Hi! I'm Sabouna AI 🔴 Ask me about this project or your scan results — vulnerabilities, score, upgrades.");
+  }
+});
+function sabClosePanel(){$("sabPanel").classList.add("hide");$("sabBtn").setAttribute("aria-expanded","false");}
+$("sabClose").addEventListener("click",sabClosePanel);
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&!$("sabPanel").classList.contains("hide"))sabClosePanel();
+});
+$("sabForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var v=$("sabInput").value;$("sabInput").value="";sabAsk(v);
+});
+/* Eyes follow pointer/touch */
+(function(){
+  var pupils=document.querySelectorAll("#sabBtn .pupil");
+  function move(x,y){
+    var b=$("sabBtn").getBoundingClientRect();
+    var cx=b.left+b.width/2,cy=b.top+b.height/2;
+    var dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)||1;
+    var mx=Math.max(-3,Math.min(3,dx/d*3)),my=Math.max(-3.4,Math.min(3.4,dy/d*3.4));
+    pupils.forEach(function(p){p.style.transform="translate("+mx+"px,"+my+"px)";});
+  }
+  document.addEventListener("pointermove",function(e){move(e.clientX,e.clientY);},{passive:true});
+  document.addEventListener("pointerdown",function(e){move(e.clientX,e.clientY);},{passive:true});
+  document.addEventListener("touchmove",function(e){if(e.touches[0])move(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+})();
+/* Init */
+applyLang();
+logEvent(t().logReady);
+</script>
+</body>
+</html>
