@@ -12,7 +12,7 @@ Usage:
 
 Exit codes: 1 = known vulnerabilities found; 2 = usage/IO error or packages
 that could not be checked (not found / unpublished pin / fetch error); 0 = clean.
-By Programmer Mortada — المبرمج مرتضى
+By Developer Mortada — المطور مرتضى
 """
 import argparse
 import json
@@ -469,7 +469,7 @@ def main(argv=None):
 
     if args.json:
         report = {"generated": datetime.now(timezone.utc).isoformat(),
-                  "by": "Python Dependency Health Studio — Programmer Mortada",
+                  "by": "Python Dependency Health Studio — Developer Mortada",
                   "score": score, "counts": counts, "skipped": skipped, "packages": results}
         try:
             with open(args.json, "w", encoding="utf-8") as fh:

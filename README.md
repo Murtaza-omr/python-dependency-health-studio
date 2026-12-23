@@ -65,5 +65,5 @@ Exit codes: 1 = known vulnerabilities, 2 = usage/IO error or unchecked packages,
 Package names/versions go to `pypi.org` only for public data, and scan data never leaves your device. Only general Sabouna questions go to the Sabouna server; scan history stays on your device and can be deleted.
 
 ---
-**المبرمج مرتضى · Programmer Mortada** — مشروع من برنامج المشاريع اليومية (10 مشاريع حقيقية كل يوم).
+**المطور مرتضى · Developer Mortada** — مشروع من برنامج المشاريع اليومية (10 مشاريع حقيقية كل يوم).
 A project from the daily program (10 real projects every day).
