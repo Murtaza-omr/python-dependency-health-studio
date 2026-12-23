@@ -21,7 +21,7 @@
   <text x="240" y="128" font-family="Segoe UI,Tahoma,sans-serif" font-size="52" font-weight="800" fill="url(#ttl)">استوديو صحة تبعيات بايثون</text>
   <text x="242" y="176" font-family="Segoe UI,sans-serif" font-size="30" font-weight="700" fill="#dbeafe">Python Dependency Health Studio</text>
   <text x="242" y="222" font-family="Segoe UI,Tahoma,sans-serif" font-size="22" fill="#9fb0d0">فحص حي ضد PyPI: ثغرات معروفة · إصدارات قديمة · ملف ترقية جاهز</text>
-  <text x="242" y="262" font-family="Segoe UI,Tahoma,sans-serif" font-size="20" fill="#7dd3fc">المبرمج مرتضى · Programmer Mortada</text>
+  <text x="242" y="262" font-family="Segoe UI,Tahoma,sans-serif" font-size="20" fill="#7dd3fc">المطور مرتضى · Developer Mortada</text>
   <g transform="translate(1068,196)">
     <circle r="52" fill="url(#ball)"/>
     <ellipse cx="-17" cy="-10" rx="10" ry="13" fill="#fff"/><ellipse cx="17" cy="-10" rx="10" ry="13" fill="#fff"/>
